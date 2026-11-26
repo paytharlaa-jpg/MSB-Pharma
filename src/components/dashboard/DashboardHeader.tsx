@@ -50,7 +50,7 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
             <span
               className={`inline-block px-1.5 py-0.2 rounded text-[10px] font-medium border ${roleDisplay.color}`}
             >
-              {roleDisplay.label}
+              {user.designation || roleDisplay.label}
             </span>
           </div>
         </div>

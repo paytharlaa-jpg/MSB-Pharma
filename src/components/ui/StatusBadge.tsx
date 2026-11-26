@@ -56,6 +56,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
     case "REJECTED":
     case "EXPIRED":
     case "INACTIVE":
+    case "BLOCKED":
       colorClasses = "bg-rose-50 text-rose-700 border-rose-200";
       break;
 

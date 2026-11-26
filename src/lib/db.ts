@@ -13,19 +13,17 @@ function resolveDatabaseUrl(): string | undefined {
     const rootDb = path.resolve(process.cwd(), "dev.db");
     const prismaDb = path.resolve(process.cwd(), "prisma", "dev.db");
 
-    const rootSize = fs.existsSync(rootDb) ? fs.statSync(rootDb).size : 0;
-    const prismaSize = fs.existsSync(prismaDb) ? fs.statSync(prismaDb).size : 0;
+    const rootTime = fs.existsSync(rootDb) ? fs.statSync(rootDb).mtimeMs : 0;
+    const prismaTime = fs.existsSync(prismaDb) ? fs.statSync(prismaDb).mtimeMs : 0;
 
-    // If one file is seeded (> 1000 bytes) and the other is empty (< 1000 bytes), synchronize them
-    if (prismaSize > 1000 && rootSize < 1000) {
+    // If one file is newer, synchronize to keep both in sync
+    if (prismaTime > rootTime && prismaTime > 0) {
       fs.copyFileSync(prismaDb, rootDb);
-    } else if (rootSize > 1000 && prismaSize < 1000) {
+    } else if (rootTime > prismaTime && rootTime > 0) {
       fs.copyFileSync(rootDb, prismaDb);
     }
 
-    // Pick whichever file has data
-    const chosenDb =
-      rootSize >= 1000 ? rootDb : prismaSize >= 1000 ? prismaDb : rootDb;
+    const chosenDb = prismaTime >= rootTime ? prismaDb : rootDb;
 
     const normalized = chosenDb.replace(/\\/g, "/");
     return `file:${normalized}`;

@@ -14,6 +14,8 @@ model User {
   name         String
   passwordHash String
   role         String   @default("SALES") // "SUPER_ADMIN", "SALES", "ACCOUNTS", "INVENTORY"
+  designation  String?  // e.g. "Sales Executive", "Inventory Specialist", "Accounts Officer"
+  allowedModules String? // JSON array e.g. ["inventory","quotations","products"]
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -43,6 +45,8 @@ model Customer {
   gstin         String?
   pan           String?
   notes         String?
+  isBlocked     Boolean  @default(false)
+  blockReason   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -62,6 +66,8 @@ model Supplier {
   gstin         String?
   pan           String?
   notes         String?
+  isBlocked     Boolean  @default(false)
+  blockReason   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -440,6 +446,10 @@ model DeliveryChallan {
   deliveryAddress String?
   dispatchDetails String?
   vehicleNumber   String?
+  driverName      String?
+  driverPhone     String?
+  transporterName String?
+  lrNumber        String?
   status          String                @default("DISPATCHED") // "DRAFT", "DISPATCHED", "DELIVERED", "CANCELLED"
   notes           String?
   createdByUserId String

@@ -182,6 +182,35 @@ export default function DashboardPage() {
 
       {error && <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">{error}</div>}
 
+      {/* Quick Access Modules Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        {[
+          { label: "Product Master", href: "/dashboard/products", tag: "Catalog" },
+          { label: "Inventory & Batches", href: "/dashboard/inventory", tag: "Stock" },
+          { label: "Customers", href: "/dashboard/customers", tag: "CRM" },
+          { label: "Suppliers", href: "/dashboard/suppliers", tag: "Vendors" },
+          { label: "Purchase Orders", href: "/dashboard/purchasing", tag: "PO" },
+          { label: "Quotations", href: "/dashboard/quotations", tag: "Quotes" },
+          { label: "Delivery Challans", href: "/dashboard/delivery-challans", tag: "Dispatch" },
+        ].map((m) => (
+          <Link
+            key={m.href}
+            href={m.href}
+            className="p-2.5 rounded-lg bg-white border border-slate-200 hover:border-[#00488F] hover:shadow-xs transition-all group flex flex-col justify-between"
+          >
+            <span className="text-[9px] font-bold uppercase tracking-wider text-[#00488F] bg-blue-50 px-1.5 py-0.5 rounded w-fit">
+              {m.tag}
+            </span>
+            <div className="flex items-center justify-between mt-2">
+              <span className="text-xs font-semibold text-slate-800 group-hover:text-[#00488F] truncate">
+                {m.label}
+              </span>
+              <ArrowUpRight className="w-3 h-3 text-slate-400 group-hover:text-[#00488F] shrink-0" />
+            </div>
+          </Link>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           label="New Enquiries"

@@ -116,15 +116,13 @@ export function TrustValuesSection() {
             return (
               <div
                 key={item.step}
-                className={`deep-dive-row grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center ${
-                  isReversed ? "lg:flex-row-reverse" : ""
-                }`}
+                className={`deep-dive-row grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center ${isReversed ? "lg:flex-row-reverse" : ""
+                  }`}
               >
                 {/* Image Visual (6 Cols) */}
                 <div
-                  className={`lg:col-span-6 relative ${
-                    isReversed ? "lg:order-2" : "lg:order-1"
-                  }`}
+                  className={`lg:col-span-6 relative ${isReversed ? "lg:order-2" : "lg:order-1"
+                    }`}
                 >
                   <div className="relative h-72 sm:h-96 rounded-3xl overflow-hidden shadow-xl border border-slate-200 bg-slate-900 group">
                     <Image
@@ -156,9 +154,8 @@ export function TrustValuesSection() {
 
                 {/* Text Content (6 Cols) */}
                 <div
-                  className={`lg:col-span-6 space-y-6 ${
-                    isReversed ? "lg:order-1" : "lg:order-2"
-                  }`}
+                  className={`lg:col-span-6 space-y-6 ${isReversed ? "lg:order-1" : "lg:order-2"
+                    }`}
                 >
                   <div className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#1b4db3]">
                     <span className="w-6 h-6 rounded-full bg-[#edf3fd] flex items-center justify-center text-[#1b4db3] font-bold">

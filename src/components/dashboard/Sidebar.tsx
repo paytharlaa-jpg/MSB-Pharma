@@ -7,20 +7,32 @@ import Image from "next/image";
 import {
   LayoutDashboard,
   MessageSquare,
-  Receipt,
+  Package,
+  Boxes,
+  Users,
+  Truck,
+  ShoppingCart,
   FileCheck2,
+  FileText,
+  Receipt,
+  Send,
   BarChart3,
+  Settings,
+  ShieldCheck,
   LogOut,
   ChevronRight,
   Menu,
   X,
 } from "lucide-react";
+import { canUserAccessModule } from "@/lib/permissions";
 
 interface UserInfo {
   id: string;
   name: string;
   email: string;
   role: string;
+  designation?: string | null;
+  allowedModules?: string | null;
 }
 
 export function Sidebar({ user }: { user: UserInfo | null }) {
@@ -38,13 +50,26 @@ export function Sidebar({ user }: { user: UserInfo | null }) {
     }
   };
 
-  const navItems = [
-    { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    { label: "Enquiries & Leads", href: "/dashboard/enquiries", icon: MessageSquare },
-    { label: "Goods Receipt (GRN)", href: "/dashboard/grn", icon: FileCheck2 },
-    { label: "Invoices & Payments", href: "/dashboard/invoices", icon: Receipt },
-    { label: "Reports & Exports", href: "/dashboard/reports", icon: BarChart3 },
+  const allNavItems = [
+    { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    { key: "enquiries", label: "Enquiries & Leads", href: "/dashboard/enquiries", icon: MessageSquare },
+    { key: "products", label: "Product Master", href: "/dashboard/products", icon: Package },
+    { key: "inventory", label: "Inventory & Batches", href: "/dashboard/inventory", icon: Boxes },
+    { key: "customers", label: "Customers", href: "/dashboard/customers", icon: Users },
+    { key: "suppliers", label: "Suppliers", href: "/dashboard/suppliers", icon: Truck },
+    { key: "purchasing", label: "Purchase Orders", href: "/dashboard/purchasing", icon: ShoppingCart },
+    { key: "grn", label: "Goods Receipt (GRN)", href: "/dashboard/grn", icon: FileCheck2 },
+    { key: "quotations", label: "Quotations", href: "/dashboard/quotations", icon: FileText },
+    { key: "invoices", label: "Invoices & Payments", href: "/dashboard/invoices", icon: Receipt },
+    { key: "delivery-challans", label: "Delivery Challans", href: "/dashboard/delivery-challans", icon: Send },
+    { key: "reports", label: "Reports & Exports", href: "/dashboard/reports", icon: BarChart3 },
+    { key: "settings", label: "Employee & Settings", href: "/dashboard/settings", icon: Settings },
+    { key: "audit-logs", label: "Audit Logs", href: "/dashboard/audit-logs", icon: ShieldCheck },
   ];
+
+  const authorizedNavItems = allNavItems.filter((item) =>
+    user ? canUserAccessModule(user, item.key) : true
+  );
 
   return (
     <>
@@ -88,13 +113,15 @@ export function Sidebar({ user }: { user: UserInfo | null }) {
           </div>
           <div className="min-w-0">
             <h1 className="font-bold text-sm text-white tracking-wide truncate">MSB PHARMACHEM</h1>
-            <p className="text-[10px] text-emerald-400 font-medium tracking-wider uppercase">Business Portal</p>
+            <p className="text-[10px] text-emerald-400 font-medium tracking-wider uppercase">
+              {user?.role === "SUPER_ADMIN" ? "Admin Enterprise Portal" : "Employee Portal"}
+            </p>
           </div>
         </div>
 
         {/* Navigation Items */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {navItems.map((item) => {
+        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
+          {authorizedNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
 
@@ -105,7 +132,7 @@ export function Sidebar({ user }: { user: UserInfo | null }) {
                 onClick={() => setMobileOpen(false)}
                 className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                   isActive
-                    ? "bg-[#00488F] text-white shadow-sm"
+                    ? "bg-[#00488F] text-white shadow-xs"
                     : "text-slate-300 hover:text-white hover:bg-slate-800/60"
                 }`}
               >
@@ -121,12 +148,12 @@ export function Sidebar({ user }: { user: UserInfo | null }) {
 
         {/* User Profile & Logout */}
         <div className="p-3 border-t border-slate-800 bg-[#071827]/60">
-          <div className="flex items-center justify-between px-2 py-1.5 mb-2">
+          <div className="flex items-center justify-between px-2 py-1 mb-2">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-white truncate">{user?.name || "Admin"}</p>
+              <p className="text-xs font-semibold text-white truncate">{user?.name || "Staff Member"}</p>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 font-semibold border border-emerald-800 uppercase">
-                  Admin
+                <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-emerald-400 font-semibold border border-slate-700 uppercase truncate max-w-[170px]">
+                  {user?.designation || (user?.role === "SUPER_ADMIN" ? "Admin" : user?.role || "Staff")}
                 </span>
               </div>
             </div>

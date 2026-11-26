@@ -232,11 +232,10 @@ export function TimelineMotionSection() {
                       <button
                         type="button"
                         onClick={() => toggleItem(idx)}
-                        className={`w-full p-5 sm:p-6 text-left flex items-center justify-between transition-colors border-b border-slate-100 ${
-                          isOpen
-                            ? "bg-[#edf3fd]/80 text-[#1b4db3]"
-                            : "bg-white text-[#143e94] hover:bg-slate-50"
-                        }`}
+                        className={`w-full p-5 sm:p-6 text-left flex items-center justify-between transition-colors border-b border-slate-100 ${isOpen
+                          ? "bg-[#edf3fd]/80 text-[#1b4db3]"
+                          : "bg-white text-[#143e94] hover:bg-slate-50"
+                          }`}
                         aria-expanded={isOpen}
                       >
                         <div className="flex items-center gap-3">
@@ -248,17 +247,15 @@ export function TimelineMotionSection() {
                           </span>
                         </div>
                         <ChevronDown
-                          className={`w-5 h-5 text-[#1b4db3] transition-transform duration-300 shrink-0 ${
-                            isOpen ? "rotate-180" : ""
-                          }`}
+                          className={`w-5 h-5 text-[#1b4db3] transition-transform duration-300 shrink-0 ${isOpen ? "rotate-180" : ""
+                            }`}
                         />
                       </button>
 
                       {/* Accordion Body */}
                       <div
-                        className={`transition-all duration-300 overflow-hidden ${
-                          isOpen ? "max-h-[500px] opacity-100 p-6" : "max-h-0 opacity-0 p-0"
-                        }`}
+                        className={`transition-all duration-300 overflow-hidden ${isOpen ? "max-h-[500px] opacity-100 p-6" : "max-h-0 opacity-0 p-0"
+                          }`}
                       >
                         <p className="text-xs sm:text-sm font-semibold text-[#1b4db3] mb-2 leading-relaxed">
                           {step.lead}

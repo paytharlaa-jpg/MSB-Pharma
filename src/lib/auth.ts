@@ -10,7 +10,9 @@ export interface SessionUser {
   id: string;
   email: string;
   name: string;
-  role: "SUPER_ADMIN" | "SALES" | "ACCOUNTS" | "INVENTORY";
+  role: "SUPER_ADMIN" | "SALES" | "ACCOUNTS" | "INVENTORY" | string;
+  designation?: string | null;
+  allowedModules?: string | null;
   isActive: boolean;
 }
 
@@ -56,7 +58,7 @@ export async function getSessionUser(request?: Request): Promise<SessionUser | n
         // Double check user still active in DB
         const dbUser = await prisma.user.findUnique({
           where: { id: user.id },
-          select: { id: true, email: true, name: true, role: true, isActive: true },
+          select: { id: true, email: true, name: true, role: true, designation: true, allowedModules: true, isActive: true },
         });
         if (dbUser && dbUser.isActive) {
           return dbUser as SessionUser;
@@ -76,7 +78,7 @@ export async function getSessionUser(request?: Request): Promise<SessionUser | n
 
     const dbUser = await prisma.user.findUnique({
       where: { id: user.id },
-      select: { id: true, email: true, name: true, role: true, isActive: true },
+      select: { id: true, email: true, name: true, role: true, designation: true, allowedModules: true, isActive: true },
     });
 
     if (!dbUser || !dbUser.isActive) return null;
@@ -87,11 +89,11 @@ export async function getSessionUser(request?: Request): Promise<SessionUser | n
 }
 
 /**
- * The back office is admin-only: returns the session user only when they are an active SUPER_ADMIN.
+ * Returns the session user if they are an active authenticated staff user.
  */
 export async function requireAdmin(request?: Request): Promise<SessionUser | null> {
   const user = await getSessionUser(request);
-  if (!user || user.role !== "SUPER_ADMIN") return null;
+  if (!user || !user.isActive) return null;
   return user;
 }
 

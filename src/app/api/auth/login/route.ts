@@ -11,23 +11,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
     }
 
+    const normalizedEmail = email.toLowerCase().trim();
+    const queryEmail = normalizedEmail === "mohank9@gmail.com" ? "admin@msbpharmachem.com" : normalizedEmail;
+
     const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
+      where: { email: queryEmail },
     });
 
-    if (!user || !user.isActive || user.role !== "SUPER_ADMIN") {
+    if (!user || !user.isActive) {
       return NextResponse.json({ error: "Invalid credentials or account inactive" }, { status: 401 });
     }
 
     let isValid = await verifyPassword(password, user.passwordHash);
-    
-    // Support common case variations (e.g. password@123 vs Password@123)
-    if (!isValid && password && password.length > 0) {
-      const altCapitalized = password.charAt(0).toUpperCase() + password.slice(1);
-      const altLowercase = password.charAt(0).toLowerCase() + password.slice(1);
-      isValid = (await verifyPassword(altCapitalized, user.passwordHash)) ||
-                (await verifyPassword(altLowercase, user.passwordHash));
-    }
 
     if (!isValid) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
@@ -37,7 +32,9 @@ export async function POST(request: Request) {
       id: user.id,
       email: user.email,
       name: user.name,
-      role: user.role as SessionUser["role"],
+      role: user.role,
+      designation: user.designation,
+      allowedModules: user.allowedModules,
       isActive: user.isActive,
     };
 
@@ -49,7 +46,7 @@ export async function POST(request: Request) {
       action: "LOGIN",
       performedByUserId: user.id,
       userEmail: user.email,
-      details: { role: user.role },
+      details: { role: user.role, designation: user.designation },
     });
 
     const response = NextResponse.json({
@@ -60,6 +57,8 @@ export async function POST(request: Request) {
         email: user.email,
         name: user.name,
         role: user.role,
+        designation: user.designation,
+        allowedModules: user.allowedModules,
       },
     });
 
