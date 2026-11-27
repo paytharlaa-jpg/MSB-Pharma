@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { grnSearchWhere } from "@/lib/grn-input";
 import { invoiceSearchWhere } from "@/lib/invoice-input";
 
 /** Global back-office search across enquiries, GRNs and invoices (dashboard search box). */
 export async function GET(request: Request) {
-  const user = await requireAdmin(request);
+  const user = await getSessionUser(request);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const q = (new URL(request.url).searchParams.get("q") || "").trim();

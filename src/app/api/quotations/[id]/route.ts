@@ -1,131 +1,59 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
+import { quotationPayload, loadQuotation, QUOTATION_STATUSES } from "@/lib/quotation-data";
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const quotation = await prisma.quotation.findUnique({
-      where: { id },
-      include: {
-        customer: true,
-        createdBy: { select: { id: true, name: true, email: true } },
-        items: {
-          include: {
-            product: { select: { id: true, name: true, sku: true, unitOfMeasurement: true, grade: true, casNumber: true } },
-          },
-        },
-        invoices: true,
-      },
-    });
+type Ctx = { params: Promise<{ id: string }> };
 
-    if (!quotation) {
-      return NextResponse.json({ error: "Quotation not found" }, { status: 404 });
-    }
-
-    return NextResponse.json({ success: true, quotation });
-  } catch (error: unknown) {
-    console.error("Quotation GET by ID error:", error);
-    return NextResponse.json({ error: "Failed to fetch quotation" }, { status: 500 });
-  }
+export async function GET(request: Request, { params }: Ctx) {
+  const user = await requireModule(request, "quotations");
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const quotation = await loadQuotation((await params).id);
+  if (!quotation) return NextResponse.json({ error: "Quotation not found" }, { status: 404 });
+  return NextResponse.json({ success: true, quotation });
 }
 
-export async function PUT(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function PUT(request: Request, { params }: Ctx) {
+  const user = await requireModule(request, "quotations", { write: true });
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    const user = await getSessionUser(request);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const { id } = await params;
     const body = await request.json();
-    const { status, customerId, validUntilDate, taxRate, notes, terms, items } = body;
+    const existing = await prisma.quotation.findUnique({ where: { id } });
+    if (!existing) return NextResponse.json({ error: "Quotation not found" }, { status: 404 });
+    const statuses: readonly string[] = QUOTATION_STATUSES;
 
-    const existing = await prisma.quotation.findUnique({
-      where: { id },
-      include: { items: true },
-    });
-
-    if (!existing) {
-      return NextResponse.json({ error: "Quotation not found" }, { status: 404 });
-    }
-
-    // Status-only quick update
-    if (status && Object.keys(body).length === 1) {
-      const updated = await prisma.quotation.update({
-        where: { id },
-        data: { status },
-      });
-
+    // Status-only change (Sent / Accepted / Rejected / Expired)
+    if (body.status && Object.keys(body).length === 1) {
+      if (!statuses.includes(body.status)) return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+      const updated = await prisma.quotation.update({ where: { id }, data: { status: body.status } });
       await createAuditLog({
         entityType: "QUOTATION",
         entityId: id,
         action: "STATUS_CHANGE",
         performedByUserId: user.id,
         userEmail: user.email,
-        details: { oldStatus: existing.status, newStatus: status, quotationNumber: existing.quotationNumber },
+        details: { quotationNumber: existing.quotationNumber, from: existing.status, to: body.status },
       });
-
       return NextResponse.json({ success: true, quotation: updated });
     }
 
-    // Full quotation editing
-    let subtotal = existing.subtotal;
-    const rate = taxRate !== undefined ? Number(taxRate) : existing.taxRate;
-
-    if (items && Array.isArray(items) && items.length > 0) {
-      await prisma.quotationItem.deleteMany({ where: { quotationId: id } });
-
-      subtotal = 0;
-      const newItems = items.map((item: any) => {
-        const qty = Number(item.quantity) || 1;
-        const price = Number(item.unitPrice) || 0;
-        const lineTotal = qty * price;
-        subtotal += lineTotal;
-
-        return {
-          quotationId: id,
-          productId: item.productId,
-          description: item.description || null,
-          quantity: qty,
-          unit: item.unit || "KG",
-          unitPrice: price,
-          lineTotal,
-        };
+    const { header, items } = await quotationPayload(body);
+    if (!items.length) return NextResponse.json({ error: "Add at least one product with a quantity" }, { status: 400 });
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.quotationItem.deleteMany({ where: { quotationId: id } });
+      return tx.quotation.update({
+        where: { id },
+        data: {
+          ...header,
+          validUntilDate: header.validUntilDate ?? existing.validUntilDate,
+          customerId: body.customerId ? String(body.customerId) : existing.customerId,
+          status: statuses.includes(body.status) ? body.status : existing.status,
+          items: { create: items },
+        },
       });
-
-      await prisma.quotationItem.createMany({ data: newItems });
-    }
-
-    const taxAmount = (subtotal * rate) / 100;
-    const grandTotal = subtotal + taxAmount;
-
-    const updated = await prisma.quotation.update({
-      where: { id },
-      data: {
-        customerId: customerId || existing.customerId,
-        validUntilDate: validUntilDate ? new Date(validUntilDate) : existing.validUntilDate,
-        taxRate: rate,
-        taxAmount,
-        subtotal,
-        grandTotal,
-        notes: notes !== undefined ? notes : existing.notes,
-        terms: terms !== undefined ? terms : existing.terms,
-        status: status || existing.status,
-      },
-      include: {
-        customer: true,
-        items: { include: { product: true } },
-      },
     });
-
     await createAuditLog({
       entityType: "QUOTATION",
       entityId: id,
@@ -134,55 +62,23 @@ export async function PUT(
       userEmail: user.email,
       details: { quotationNumber: updated.quotationNumber, grandTotal: updated.grandTotal },
     });
-
     return NextResponse.json({ success: true, quotation: updated });
-  } catch (error: unknown) {
+  } catch (error) {
     console.error("Quotation PUT error:", error);
     return NextResponse.json({ error: "Failed to update quotation" }, { status: 500 });
   }
 }
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const user = await getSessionUser(request);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { id } = await params;
-    const existing = await prisma.quotation.findUnique({
-      where: { id },
-      include: { invoices: true },
-    });
-
-    if (!existing) {
-      return NextResponse.json({ error: "Quotation not found" }, { status: 404 });
-    }
-
-    if (existing.invoices && existing.invoices.length > 0) {
-      return NextResponse.json(
-        { error: "Cannot delete Quotation that has converted invoices. Mark it as Rejected or Expired instead." },
-        { status: 400 }
-      );
-    }
-
-    await prisma.quotation.delete({ where: { id } });
-
-    await createAuditLog({
-      entityType: "QUOTATION",
-      entityId: id,
-      action: "DELETE",
-      performedByUserId: user.id,
-      userEmail: user.email,
-      details: { quotationNumber: existing.quotationNumber },
-    });
-
-    return NextResponse.json({ success: true, message: "Quotation deleted successfully" });
-  } catch (error: unknown) {
-    console.error("Quotation DELETE error:", error);
-    return NextResponse.json({ error: "Failed to delete quotation" }, { status: 500 });
+export async function DELETE(request: Request, { params }: Ctx) {
+  const user = await requireModule(request, "quotations", { write: true });
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { id } = await params;
+  const existing = await prisma.quotation.findUnique({ where: { id }, include: { _count: { select: { invoices: true, proformas: true } } } });
+  if (!existing) return NextResponse.json({ error: "Quotation not found" }, { status: 404 });
+  if (existing._count.invoices || existing._count.proformas) {
+    return NextResponse.json({ error: "This quotation already has a proforma or invoice. Mark it Rejected / Expired instead." }, { status: 400 });
   }
+  await prisma.quotation.delete({ where: { id } });
+  await createAuditLog({ entityType: "QUOTATION", entityId: id, action: "DELETE", performedByUserId: user.id, userEmail: user.email, details: { quotationNumber: existing.quotationNumber } });
+  return NextResponse.json({ success: true });
 }

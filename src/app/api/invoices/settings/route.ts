@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
 import { loadInvoiceProfile, saveInvoiceProfile } from "@/lib/invoice-profile-server";
 
 /** GET / PUT the tax-invoice letterhead, bank details and default Terms & Conditions. */
 export async function GET(request: Request) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "invoices");
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   return NextResponse.json({ success: true, profile: await loadInvoiceProfile() });
 }

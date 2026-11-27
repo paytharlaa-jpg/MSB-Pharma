@@ -17,6 +17,8 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { getWhatsAppClickToChatUrl } from "@/lib/whatsapp-service";
+import { EnquiryTools } from "@/components/dashboard/EnquiryTools";
+import { useCurrentUser } from "@/components/dashboard/useCurrentUser";
 
 interface EnquiryNote {
   id: string;
@@ -47,6 +49,7 @@ interface Enquiry {
 }
 
 export default function EnquiriesPage() {
+  const { canEdit } = useCurrentUser();
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -117,6 +120,15 @@ export default function EnquiriesPage() {
   };
 
   // Keep the "Assigned to" box in step with the lead being managed
+  // Current employees for "Assigned to"
+  const [employees, setEmployees] = useState<{ id: string; name: string; designation: string | null }[]>([]);
+  useEffect(() => {
+    fetch("/api/lookups?include=employees")
+      .then((r) => r.json())
+      .then((j) => setEmployees(j.employees || []))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     setAssignName(selectedEnquiry?.assignedToName || "");
   }, [selectedEnquiry?.id, selectedEnquiry?.assignedToName]);
@@ -183,6 +195,7 @@ export default function EnquiriesPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {canEdit && <EnquiryTools onChanged={fetchEnquiries} />}
           <Button variant="outline" size="sm" onClick={() => handleExport("csv")}>
             <Download className="w-3.5 h-3.5" />
             <span>Export CSV</span>
@@ -340,23 +353,30 @@ export default function EnquiriesPage() {
               </div>
             </div>
 
-            {/* Assigned to (free text) */}
+            {/* Assigned to (current employees) */}
             <form onSubmit={handleAssign} className="flex flex-wrap items-end gap-3 p-4 rounded-xl bg-emerald-50/50 border border-emerald-100">
               <div className="flex-1 min-w-[200px]">
                 <label htmlFor="assign-name" className="text-xs font-semibold text-slate-700 block mb-1">
                   Assigned to
                 </label>
-                <input
+                <select
                   id="assign-name"
                   value={assignName}
                   onChange={(e) => {
                     setAssignName(e.target.value);
                     setAssignSaved(false);
                   }}
-                  maxLength={80}
-                  placeholder="Type the name of the person handling this lead"
                   className="w-full text-sm rounded-lg border border-slate-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#00488F]/30 focus:border-[#00488F]"
-                />
+                >
+                  <option value="">— Not assigned —</option>
+                  {employees.map((u) => (
+                    <option key={u.id} value={u.name}>
+                      {u.designation ? `${u.name} (${u.designation})` : u.name}
+                    </option>
+                  ))}
+                  {/* Keep an older free-text name visible until it is changed */}
+                  {assignName && !employees.some((u) => u.name === assignName) && <option value={assignName}>{assignName} (not a current employee)</option>}
+                </select>
               </div>
               <Button type="submit" size="sm" variant="primary" isLoading={assignSaving} disabled={(selectedEnquiry.assignedToName || "") === assignName.trim()}>
                 {assignName.trim() ? "Save assignment" : "Clear assignment"}

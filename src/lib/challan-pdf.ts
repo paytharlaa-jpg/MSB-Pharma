@@ -220,7 +220,7 @@ export function generateChallanPdf(data: ChallanPdfData): jsPDF {
   text(doc, `For ${COMPANY.name}`, MID_L + 16, y + 15, { bold: true, size: 8.5, color: NAVY });
   text(doc, "Warehouse Dispatch Manager / Quality Signatory", MID_L + 16, BOTTOM - 18, { bold: true, size: 7.5 });
 
-  drawFooter(doc);
+  drawFooter(doc, 1);
 
   return doc;
 }

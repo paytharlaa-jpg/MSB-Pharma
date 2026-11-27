@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { generateDocumentNumber } from "@/lib/document-number";
+import { postInvoiceStock } from "@/lib/doc-stock";
 import { createAuditLog } from "@/lib/audit";
 import { parseInvoiceInput, invoiceSearchWhere, InvoiceInput } from "@/lib/invoice-input";
 
 export async function GET(request: Request) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "invoices");
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
@@ -43,27 +44,32 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "invoices", { write: true });
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const { errors, data, items } = parseInvoiceInput((await request.json()) as InvoiceInput);
     if (errors.length) return NextResponse.json({ error: errors.join(". ") }, { status: 400 });
 
-    const invoiceNumber = await generateDocumentNumber("INV");
-    const invoice = await prisma.invoice.create({
-      data: {
-        ...data,
-        invoiceNumber,
-        status: "ISSUED",
-        paymentStatus: "UNPAID",
-        paidAmount: 0,
-        balanceAmount: data.grandTotal,
-        createdByUserId: user.id,
-        items: { create: items },
-      },
-      include: { items: true, payments: true },
+    const invoice = await prisma.$transaction(async (tx) => {
+      const invoiceNumber = await generateDocumentNumber("INV", tx);
+      const created = await tx.invoice.create({
+        data: {
+          ...data,
+          invoiceNumber,
+          status: "ISSUED",
+          paymentStatus: "UNPAID",
+          paidAmount: 0,
+          balanceAmount: data.grandTotal,
+          createdByUserId: user.id,
+          items: { create: items },
+        },
+        include: { items: true, payments: true },
+      });
+      await postInvoiceStock(tx, created.id, user.id);
+      return created;
     });
+    const invoiceNumber = invoice.invoiceNumber;
 
     await createAuditLog({
       entityType: "INVOICE",

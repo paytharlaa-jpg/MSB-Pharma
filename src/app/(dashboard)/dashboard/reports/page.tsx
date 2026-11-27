@@ -215,6 +215,23 @@ export default function ReportsPage() {
           )}
         </div>
       </div>
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <h3 className="text-sm font-bold text-slate-900 mb-1">Document Registers &amp; Stock Reports (Excel)</h3>
+        <p className="text-xs text-slate-500 mb-3">Uses the From / To dates selected above.</p>
+        <div className="flex flex-wrap gap-2">
+          {[
+            ["Purchase Register", `/api/purchasing/register?from=${startDate}&to=${endDate}`],
+            ["Quotation Register", `/api/registers/quotations?from=${startDate}&to=${endDate}`],
+            ["Proforma Register", `/api/registers/proformas?from=${startDate}&to=${endDate}`],
+            ["Export Invoice Register", `/api/registers/export-invoices?from=${startDate}&to=${endDate}`],
+            ["Sales Return Register", `/api/registers/sales-returns?from=${startDate}&to=${endDate}`],
+            ["Stock Ledger", `/api/inventory/ledger?from=${startDate}&to=${endDate}&format=xlsx`],
+            ["Purchase Requirement", `/api/inventory/requirement?format=xlsx`],
+          ].map(([l, h]) => (
+            <a key={l} href={h} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">{l}</a>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
 
 export async function GET(request: Request) {
@@ -20,6 +20,20 @@ export async function GET(request: Request) {
     }
     if (category.trim()) {
       where.category = { slug: category.trim() };
+    }
+
+    // Enquiry forms / public pages: only active products the admin has approved for the website,
+    // with just the fields a picker needs (no stock or batch details leave the server).
+    if (searchParams.get("public") === "true") {
+      const [products, categories] = await Promise.all([
+        prisma.product.findMany({
+          where: { ...where, isActive: true, isApprovedForPublic: true },
+          orderBy: { name: "asc" },
+          select: { id: true, sku: true, name: true, casNumber: true, grade: true, therapeuticCategory: true, ihDmf: true, subCategory: true, strength: true, description: true, unitOfMeasurement: true, category: { select: { id: true, name: true, slug: true } } },
+        }),
+        prisma.productCategory.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, slug: true, description: true, sortOrder: true } }),
+      ]);
+      return NextResponse.json({ success: true, products, categories });
     }
 
     const products = await prisma.product.findMany({
@@ -50,7 +64,8 @@ export async function GET(request: Request) {
     });
 
     const categories = await prisma.productCategory.findMany({
-      orderBy: { name: "asc" },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      include: { _count: { select: { products: true } } },
     });
 
     return NextResponse.json({ success: true, products, categories });
@@ -62,7 +77,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await getSessionUser(request);
+    const user = await requireModule(request, "products", { write: true });
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -75,6 +90,8 @@ export async function POST(request: Request) {
       categoryName,
       grade,
       therapeuticCategory,
+      subCategory,
+      strength,
       casNumber,
       ihDmf,
       description,
@@ -138,6 +155,8 @@ export async function POST(request: Request) {
         name: name.trim(),
         categoryId: finalCategoryId,
         grade: grade?.trim() || null,
+        subCategory: subCategory?.trim() || null,
+        strength: strength?.trim() || null,
         therapeuticCategory: therapeuticCategory?.trim() || null,
         casNumber: casNumber?.trim() || null,
         ihDmf: ihDmf?.trim() || null,

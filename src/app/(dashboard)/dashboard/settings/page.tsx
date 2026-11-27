@@ -1,32 +1,18 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
-import {
-  Settings,
-  Users,
-  Shield,
-  Key,
-  Pencil,
-  Trash2,
-  Plus,
-  RefreshCw,
-  AlertCircle,
-  CheckCircle2,
-  X,
-  Building,
-  Save,
-  CheckSquare,
-  Square,
-} from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Users, Building2, Plus, Pencil, KeyRound, UserMinus, Trash2, Search, AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { Modal } from "@/components/ui/Modal";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { ALL_MODULES, DEFAULT_ROLE_MODULES, parseAllowedModules } from "@/lib/permissions";
+import { CompanyProfileForm } from "@/components/dashboard/CompanyProfileForm";
+import { useCurrentUser } from "@/components/dashboard/useCurrentUser";
+import { ALL_MODULES, DEFAULT_ROLE_MODULES, ROLE_OPTIONS } from "@/lib/permissions";
 
-interface StaffUser {
+interface Employee {
   id: string;
   name: string;
   email: string;
@@ -35,758 +21,549 @@ interface StaffUser {
   allowedModules: string | null;
   isActive: boolean;
   createdAt: string;
+  phone: string | null;
+  alternatePhone: string | null;
+  address: string | null;
+  aadhaarNumber: string | null;
+  panNumber: string | null;
+  bankName: string | null;
+  bankAccountNo: string | null;
+  bankBranch: string | null;
+  bankIfsc: string | null;
+  joiningDate: string | null;
+  lastWorkingDate: string | null;
+  formerEmail: string | null;
 }
 
-interface SiteSettingsData {
-  companyName: string;
-  phone: string;
-  email: string;
-  address: string;
-  gstNumber: string;
-  panNumber: string;
-  bankDetails: string;
-  invoiceTerms: string;
-  quotationTerms: string;
-  enquiryNotificationEmail: string;
+const PROFILE_BLANK = {
+  phone: "",
+  alternatePhone: "",
+  address: "",
+  aadhaarNumber: "",
+  panNumber: "",
+  bankName: "",
+  bankAccountNo: "",
+  bankBranch: "",
+  bankIfsc: "",
+  joiningDate: "",
+  lastWorkingDate: "",
+};
+type Profile = typeof PROFILE_BLANK;
+
+const d10 = (v: string | null) => (v ? v.slice(0, 10) : "");
+const fmt = (v: string | null) => (v ? new Date(v).toLocaleDateString("en-IN") : "-");
+const mask = (v: string | null, keep = 4) => (v ? `${"X".repeat(Math.max(0, v.length - keep))}${v.slice(-keep)}` : "-");
+const roleLabel = (r: string) => ROLE_OPTIONS.find((o) => o.value === r)?.label.split(" (")[0] ?? r;
+
+function ProfileFields({ value, onChange }: { value: Profile; onChange: (p: Profile) => void }) {
+  const set = (k: keyof Profile, v: string) => onChange({ ...value, [k]: v });
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Input label="Contact Number" value={value.phone} onChange={(e) => set("phone", e.target.value)} />
+        <Input label="Alternate Number" value={value.alternatePhone} onChange={(e) => set("alternatePhone", e.target.value)} />
+        <Input label="Aadhaar Number" value={value.aadhaarNumber} onChange={(e) => set("aadhaarNumber", e.target.value.replace(/\D/g, "").slice(0, 12))} placeholder="12 digits" />
+      </div>
+      <Textarea label="Address" value={value.address} onChange={(e) => set("address", e.target.value)} rows={2} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Input label="PAN" value={value.panNumber} maxLength={10} onChange={(e) => set("panNumber", e.target.value.toUpperCase())} placeholder="ABCDE1234F" />
+        <Input label="Bank Name" value={value.bankName} onChange={(e) => set("bankName", e.target.value)} />
+        <Input label="Branch" value={value.bankBranch} onChange={(e) => set("bankBranch", e.target.value)} />
+        <Input label="Bank A/c No." value={value.bankAccountNo} onChange={(e) => set("bankAccountNo", e.target.value)} />
+        <Input label="IFSC Code" value={value.bankIfsc} maxLength={11} onChange={(e) => set("bankIfsc", e.target.value.toUpperCase())} />
+        <div />
+        <Input label="Joining Date" type="date" value={value.joiningDate} onChange={(e) => set("joiningDate", e.target.value)} />
+        <Input label="Last Working Date" type="date" value={value.lastWorkingDate} onChange={(e) => set("lastWorkingDate", e.target.value)} />
+      </div>
+    </div>
+  );
 }
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<"employees" | "company">("employees");
-  const [users, setUsers] = useState<StaffUser[]>([]);
-  const [settings, setSettings] = useState<SiteSettingsData>({
-    companyName: "MSB PHARMACHEM",
-    phone: "+91 8008335333",
-    email: "mohank9@gmail.com",
-    address: "Plot No. 128, Kamala Prasanna Nagar, Allwyn Colony, Kukatpally, Hyderabad – 500072, Telangana, India",
-    gstNumber: "36AAAAA0000A1Z5",
-    panNumber: "AAAAA0000A",
-    bankDetails: "Bank: HDFC Bank, Kukatpally Branch\nA/C No: 50200000000000\nIFSC: HDFC0000000",
-    invoiceTerms: "1. Payment due within 30 days of invoice date.\n2. Goods once sold will not be taken back unless quality dispute is raised within 7 days with COA analysis.\n3. Subject to Hyderabad jurisdiction.",
-    quotationTerms: "1. Prices are valid for 15 days from date of issue.\n2. GST will be applicable as per prevailing statutory rates (18%).\n3. Delivery subject to stock availability and prior sale.\n4. Subject to Hyderabad jurisdiction.",
-    enquiryNotificationEmail: "mohank9@gmail.com",
-  });
+  const { user: me } = useCurrentUser();
+  if (me && me.role !== "SUPER_ADMIN") {
+    return (
+      <div className="max-w-xl mx-auto mt-10 p-6 rounded-xl border border-amber-200 bg-amber-50 text-amber-900">
+        <h2 className="text-lg font-bold">Only the Super Admin can manage employees</h2>
+        <p className="text-sm mt-2">
+          You are signed in as <b>{me.name}</b> ({me.email}). Employee details, screen access and company settings can only be changed by the
+          Super Admin. Sign out and sign in with the admin account to make changes.
+        </p>
+      </div>
+    );
+  }
+  return <SettingsAdmin />;
+}
 
+function SettingsAdmin() {
+  const [tab, setTab] = useState<"employees" | "company">("employees");
+  const [users, setUsers] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [showLeft, setShowLeft] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // User Modals
-  const [userModalOpen, setUserModalOpen] = useState(false);
-  const [editUser, setEditUser] = useState<StaffUser | null>(null);
-  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
-  const [userForPassword, setUserForPassword] = useState<StaffUser | null>(null);
-  const [newPasswordInput, setNewPasswordInput] = useState("");
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [userToDelete, setUserToDelete] = useState<StaffUser | null>(null);
+  // add / edit
+  const [editOpen, setEditOpen] = useState(false);
+  const [editing, setEditing] = useState<Employee | null>(null);
+  const [form, setForm] = useState({ name: "", email: "", password: "", role: "SALES", designation: "", allowedModules: [] as string[], isActive: true });
+  const [profile, setProfile] = useState<Profile>(PROFILE_BLANK);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  // User Form
-  const [userFormData, setUserFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-    role: "SALES",
-    designation: "Sales Executive",
-    allowedModules: [] as string[],
-    isActive: true,
-  });
+  // password / handover / delete
+  const [pwUser, setPwUser] = useState<Employee | null>(null);
+  const [newPw, setNewPw] = useState("");
+  const [leaver, setLeaver] = useState<Employee | null>(null);
+  const [lwd, setLwd] = useState(new Date().toISOString().slice(0, 10));
+  const [withSuccessor, setWithSuccessor] = useState(true);
+  const [successor, setSuccessor] = useState({ name: "", password: "", designation: "" });
+  const [successorProfile, setSuccessorProfile] = useState<Profile>(PROFILE_BLANK);
+  const [delUser, setDelUser] = useState<Employee | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
-  const fetchUsers = useCallback(async () => {
-    try {
-      const res = await fetch("/api/admin/users");
-      const json = await res.json();
-      if (json.success) setUsers(json.users);
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  const fetchSettings = useCallback(async () => {
-    try {
-      const res = await fetch("/api/settings");
-      const json = await res.json();
-      if (json.success && json.settings) {
-        setSettings({
-          companyName: json.settings.companyName || "",
-          phone: json.settings.phone || "",
-          email: json.settings.email || "",
-          address: json.settings.address || "",
-          gstNumber: json.settings.gstNumber || "",
-          panNumber: json.settings.panNumber || "",
-          bankDetails: json.settings.bankDetails || "",
-          invoiceTerms: json.settings.invoiceTerms || "",
-          quotationTerms: json.settings.quotationTerms || "",
-          enquiryNotificationEmail: json.settings.enquiryNotificationEmail || "",
-        });
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  useEffect(() => {
+  const load = useCallback(async () => {
     setLoading(true);
-    Promise.all([fetchUsers(), fetchSettings()]).finally(() => setLoading(false));
-  }, [fetchUsers, fetchSettings]);
+    try {
+      const j = await (await fetch("/api/admin/users")).json();
+      if (j.success) setUsers(j.users);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const openCreateUserModal = () => {
-    setEditUser(null);
-    setUserFormData({
-      name: "",
-      email: "",
-      password: "",
-      role: "SALES",
-      designation: "Sales Executive",
-      allowedModules: DEFAULT_ROLE_MODULES.SALES,
-      isActive: true,
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users
+      .filter((u) => showLeft || !u.formerEmail)
+      .filter((u) => !q || [u.name, u.email, u.formerEmail, u.phone, u.designation, u.role].some((v) => (v || "").toLowerCase().includes(q)));
+  }, [users, search, showLeft]);
+
+  const flash = (ok: boolean, text: string) => {
+    setNotice({ ok, text });
+    setTimeout(() => setNotice(null), 4000);
+  };
+
+  const openAdd = () => {
+    setEditing(null);
+    setForm({ name: "", email: "", password: "", role: "SALES", designation: "", allowedModules: DEFAULT_ROLE_MODULES.SALES, isActive: true });
+    setProfile({ ...PROFILE_BLANK, joiningDate: new Date().toISOString().slice(0, 10) });
+    setFormError(null);
+    setEditOpen(true);
+  };
+  const openEdit = (u: Employee) => {
+    setEditing(u);
+    let mods: string[] = [];
+    try {
+      mods = u.allowedModules ? JSON.parse(u.allowedModules) : DEFAULT_ROLE_MODULES[u.role] || [];
+    } catch {
+      mods = DEFAULT_ROLE_MODULES[u.role] || [];
+    }
+    setForm({ name: u.name, email: u.email, password: "", role: u.role, designation: u.designation || "", allowedModules: mods, isActive: u.isActive });
+    setProfile({
+      phone: u.phone || "",
+      alternatePhone: u.alternatePhone || "",
+      address: u.address || "",
+      aadhaarNumber: u.aadhaarNumber || "",
+      panNumber: u.panNumber || "",
+      bankName: u.bankName || "",
+      bankAccountNo: u.bankAccountNo || "",
+      bankBranch: u.bankBranch || "",
+      bankIfsc: u.bankIfsc || "",
+      joiningDate: d10(u.joiningDate),
+      lastWorkingDate: d10(u.lastWorkingDate),
     });
-    setErrorMsg(null);
-    setUserModalOpen(true);
+    setFormError(null);
+    setEditOpen(true);
   };
 
-  const openEditUserModal = (u: StaffUser) => {
-    setEditUser(u);
-    const existingModules = parseAllowedModules(u.allowedModules) || DEFAULT_ROLE_MODULES[u.role] || [];
-    setUserFormData({
-      name: u.name,
-      email: u.email,
-      password: "",
-      role: u.role,
-      designation: u.designation || "",
-      allowedModules: existingModules,
-      isActive: u.isActive,
-    });
-    setErrorMsg(null);
-    setUserModalOpen(true);
-  };
-
-  const toggleModule = (moduleKey: string) => {
-    const current = [...userFormData.allowedModules];
-    if (current.includes(moduleKey)) {
-      setUserFormData({ ...userFormData, allowedModules: current.filter((k) => k !== moduleKey) });
-    } else {
-      setUserFormData({ ...userFormData, allowedModules: [...current, moduleKey] });
-    }
-  };
-
-  const handleRoleChange = (role: string) => {
-    const defaultMods = DEFAULT_ROLE_MODULES[role] || DEFAULT_ROLE_MODULES.SALES;
-    let defDesignation = "Executive";
-    if (role === "SALES") defDesignation = "Salesperson";
-    else if (role === "INVENTORY") defDesignation = "Inventory Executive";
-    else if (role === "ACCOUNTS") defDesignation = "Accounts Officer";
-    else if (role === "SUPER_ADMIN") defDesignation = "System Administrator";
-
-    setUserFormData({
-      ...userFormData,
-      role,
-      designation: defDesignation,
-      allowedModules: defaultMods,
-    });
-  };
-
-  const handleSaveUser = async (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userFormData.name.trim() || !userFormData.email.trim()) {
-      setErrorMsg("Name and email are required");
-      return;
-    }
-    if (!editUser && !userFormData.password) {
-      setErrorMsg("Temporary password is required for new accounts");
-      return;
-    }
-
-    setSubmitting(true);
-    setErrorMsg(null);
+    setFormError(null);
+    // Same checks as the server, so the reason is shown before sending
+    if (profile.aadhaarNumber && profile.aadhaarNumber.length !== 12) return setFormError("Aadhaar number must have 12 digits (or leave it empty)");
+    if (profile.panNumber && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(profile.panNumber)) return setFormError("PAN must look like ABCDE1234F (or leave it empty)");
+    if (profile.bankIfsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(profile.bankIfsc)) return setFormError("IFSC must look like HDFC0001234 (or leave it empty)");
+    if (form.role !== "SUPER_ADMIN" && form.allowedModules.length === 0) return setFormError("Tick at least one screen this person can open");
+    setSaving(true);
     try {
-      const url = editUser ? `/api/admin/users/${editUser.id}` : "/api/admin/users";
-      const method = editUser ? "PUT" : "POST";
-
-      const res = await fetch(url, {
-        method,
+      const res = await fetch(editing ? `/api/admin/users/${editing.id}` : "/api/admin/users", {
+        method: editing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(userFormData),
+        body: JSON.stringify({ ...form, ...profile }),
       });
-
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to save user account");
-
-      setSuccessMsg(editUser ? "Employee account updated successfully" : "New employee registered successfully");
-      setTimeout(() => setSuccessMsg(null), 3000);
-      setUserModalOpen(false);
-      fetchUsers();
-    } catch (err: any) {
-      setErrorMsg(err.message || "An error occurred");
+      const j = await res.json();
+      if (!res.ok) throw new Error(res.status === 403 ? "you are not signed in as the Super Admin. Sign out and sign in with the admin account." : j.error || "Failed to save");
+      setEditOpen(false);
+      flash(true, editing ? "Employee updated" : "Employee added");
+      load();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to save");
     } finally {
-      setSubmitting(false);
+      setSaving(false);
     }
   };
 
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!userForPassword || !newPasswordInput) return;
-
-    setSubmitting(true);
-    setErrorMsg(null);
+  const action = async (url: string, init: RequestInit, done: string, close: () => void) => {
+    setBusy(true);
+    setDialogError(null);
     try {
-      const res = await fetch(`/api/admin/users/${userForPassword.id}/reset-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newPassword: newPasswordInput }),
-      });
-
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to reset password");
-
-      setSuccessMsg(json.message || "Password updated successfully");
-      setTimeout(() => setSuccessMsg(null), 3000);
-      setPasswordModalOpen(false);
-      setUserForPassword(null);
-      setNewPasswordInput("");
-    } catch (err: any) {
-      setErrorMsg(err.message || "An error occurred");
+      const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || "Request failed");
+      close();
+      flash(true, done);
+      load();
+    } catch (err) {
+      setDialogError(err instanceof Error ? err.message : "Request failed");
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   };
 
-  const handleDeleteUser = async () => {
-    if (!userToDelete) return;
-    setSubmitting(true);
-    try {
-      const res = await fetch(`/api/admin/users/${userToDelete.id}`, { method: "DELETE" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to delete user account");
-
-      setSuccessMsg(json.message || "Account processed successfully");
-      setTimeout(() => setSuccessMsg(null), 3000);
-      setDeleteModalOpen(false);
-      setUserToDelete(null);
-      fetchUsers();
-    } catch (err: any) {
-      alert(err.message || "Failed to delete user");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
-      });
-
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to save settings");
-
-      setSuccessMsg("Company & system settings updated successfully");
-      setTimeout(() => setSuccessMsg(null), 3000);
-    } catch (err: any) {
-      alert(err.message || "Failed to update settings");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const modulesFor = form.role === "SUPER_ADMIN" ? [] : ALL_MODULES.filter((m) => !m.adminOnly);
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">System & Employee Settings</h1>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-[#00488F]">
-              Admin Control Panel
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Manage staff credentials, department categories, modular access control, and corporate company settings.
-          </p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Employees &amp; Settings</h1>
+          <p className="text-xs text-slate-500 mt-1">Staff accounts, role groups and screen access, employee records, and company details used on documents.</p>
         </div>
-
-        {activeTab === "employees" && (
-          <Button variant="primary" size="sm" onClick={openCreateUserModal}>
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add New Employee</span>
-          </Button>
-        )}
+        <div className="flex gap-1 rounded-lg bg-slate-100 p-1">
+          {[
+            ["employees", "Employees", Users],
+            ["company", "Company Profile", Building2],
+          ].map(([k, label, Icon]) => {
+            const I = Icon as React.ElementType;
+            return (
+              <button
+                key={k as string}
+                onClick={() => setTab(k as "employees" | "company")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${tab === k ? "bg-white text-[#1B4DB3] shadow-sm" : "text-slate-600"}`}
+              >
+                <I className="w-3.5 h-3.5" />
+                {label as string}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Success Notification */}
-      {successMsg && (
-        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>{successMsg}</span>
-          </div>
-          <button onClick={() => setSuccessMsg(null)}>
-            <X className="w-4 h-4 text-emerald-600" />
-          </button>
+      {notice && (
+        <div className={`p-3 rounded-lg text-xs flex items-center gap-2 ${notice.ok ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-rose-50 text-rose-700 border border-rose-200"}`}>
+          {notice.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+          {notice.text}
         </div>
       )}
 
-      {/* Tab Selectors */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-        <button
-          onClick={() => setActiveTab("employees")}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-            activeTab === "employees"
-              ? "bg-[#00488F] text-white shadow-xs"
-              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-          }`}
-        >
-          <Users className="w-3.5 h-3.5" />
-          <span>Employee Account Management ({users.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("company")}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-            activeTab === "company"
-              ? "bg-[#00488F] text-white shadow-xs"
-              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-          }`}
-        >
-          <Building className="w-3.5 h-3.5" />
-          <span>Company & Statutory Settings</span>
-        </button>
-      </div>
-
-      {/* Tab 1: Employee Accounts */}
-      {activeTab === "employees" && (
-        <div className="rounded-xl bg-white border border-slate-200 shadow-xs overflow-hidden">
-          {loading ? (
-            <div className="p-12 text-center text-xs text-slate-400">Loading employee roster...</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[10px] tracking-wider">
-                    <th className="py-3 px-4">Employee Name & Email</th>
-                    <th className="py-3 px-4">Designation / Category</th>
-                    <th className="py-3 px-4">Role</th>
-                    <th className="py-3 px-4">Authorized Modules</th>
-                    <th className="py-3 px-4 text-center">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {users.map((u) => {
-                    const mods = parseAllowedModules(u.allowedModules) || DEFAULT_ROLE_MODULES[u.role] || [];
-
-                    return (
-                      <tr key={u.id} className="hover:bg-slate-50/60 transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-900">{u.name}</div>
-                          <div className="text-[11px] text-slate-500 font-mono">{u.email}</div>
-                        </td>
-
-                        <td className="py-3 px-4">
-                          <span className="font-medium text-slate-800">
-                            {u.designation || (u.role === "SUPER_ADMIN" ? "System Administrator" : "Staff Member")}
-                          </span>
-                        </td>
-
-                        <td className="py-3 px-4">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase ${
-                              u.role === "SUPER_ADMIN"
-                                ? "bg-purple-100 text-purple-800"
-                                : u.role === "SALES"
-                                ? "bg-blue-100 text-blue-800"
-                                : u.role === "INVENTORY"
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-emerald-100 text-emerald-800"
-                            }`}
-                          >
-                            {u.role.replace("_", " ")}
-                          </span>
-                        </td>
-
-                        <td className="py-3 px-4">
-                          {u.role === "SUPER_ADMIN" ? (
-                            <span className="text-[11px] text-purple-700 font-semibold">
-                              Full Administrative Access (All Modules)
-                            </span>
-                          ) : (
-                            <div className="flex flex-wrap gap-1 max-w-xs">
-                              {mods.slice(0, 4).map((m) => (
-                                <span key={m} className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">
-                                  {m}
-                                </span>
-                              ))}
-                              {mods.length > 4 && (
-                                <span className="px-1 py-0.5 text-slate-400 text-[10px]">
-                                  +{mods.length - 4} more
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="py-3 px-4 text-center">
-                          <StatusBadge status={u.isActive ? "ACTIVE" : "INACTIVE"} />
-                        </td>
-
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => {
-                                setUserForPassword(u);
-                                setNewPasswordInput("");
-                                setErrorMsg(null);
-                                setPasswordModalOpen(true);
-                              }}
-                              title="Reset Password"
-                              className="p-1 rounded text-slate-400 hover:text-amber-600 hover:bg-amber-50"
-                            >
-                              <Key className="w-3.5 h-3.5" />
-                            </button>
-
-                            <button
-                              onClick={() => openEditUserModal(u)}
-                              title="Edit Employee Details & Permissions"
-                              className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-
-                            <button
-                              onClick={() => {
-                                setUserToDelete(u);
-                                setDeleteModalOpen(true);
-                              }}
-                              title="Delete Employee Account"
-                              className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Tab 2: Company & Statutory Settings */}
-      {activeTab === "company" && (
-        <form onSubmit={handleSaveSettings} className="space-y-6">
-          <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-xs space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-              Corporate Identity & Contact Information
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <Input
-                label="Company Full Legal Name"
-                value={settings.companyName}
-                onChange={(e) => setSettings({ ...settings, companyName: e.target.value })}
-                required
-              />
-
-              <Input
-                label="Official Contact Phone"
-                value={settings.phone}
-                onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
-                required
-              />
-
-              <Input
-                label="Official Email Address"
-                type="email"
-                value={settings.email}
-                onChange={(e) => setSettings({ ...settings, email: e.target.value })}
-                required
-              />
-
-              <Input
-                label="Enquiry Leads Notification Email"
-                type="email"
-                value={settings.enquiryNotificationEmail}
-                onChange={(e) => setSettings({ ...settings, enquiryNotificationEmail: e.target.value })}
-                placeholder="mohank9@gmail.com"
-                required
-              />
-
-              <div className="sm:col-span-2">
-                <Textarea
-                  label="Registered Commercial Headquarters Address"
-                  value={settings.address}
-                  onChange={(e) => setSettings({ ...settings, address: e.target.value })}
-                  rows={2}
-                  required
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-xs space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-              Statutory Tax Identifiers & Banking Coordinates
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <Input
-                label="GSTIN Identification Number"
-                value={settings.gstNumber}
-                onChange={(e) => setSettings({ ...settings, gstNumber: e.target.value })}
-                placeholder="36AAAAA0000A1Z5"
-              />
-
-              <Input
-                label="Permanent Account Number (PAN)"
-                value={settings.panNumber}
-                onChange={(e) => setSettings({ ...settings, panNumber: e.target.value })}
-                placeholder="AAAAA0000A"
-              />
-
-              <div className="sm:col-span-2">
-                <Textarea
-                  label="Official Bank Account Details (Printed on Invoices)"
-                  value={settings.bankDetails}
-                  onChange={(e) => setSettings({ ...settings, bankDetails: e.target.value })}
-                  rows={3}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-xs space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-              Default Commercial Terms & Conditions
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <Textarea
-                label="Tax Invoice Terms & Conditions"
-                value={settings.invoiceTerms}
-                onChange={(e) => setSettings({ ...settings, invoiceTerms: e.target.value })}
-                rows={4}
-              />
-
-              <Textarea
-                label="Quotation Terms & Conditions"
-                value={settings.quotationTerms}
-                onChange={(e) => setSettings({ ...settings, quotationTerms: e.target.value })}
-                rows={4}
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <Button type="submit" variant="primary" size="md" isLoading={submitting}>
-              <Save className="w-4 h-4" />
-              <span>Save System Settings</span>
-            </Button>
-          </div>
-        </form>
-      )}
-
-      {/* Add / Edit Employee Modal */}
-      <Modal
-        isOpen={userModalOpen}
-        onClose={() => setUserModalOpen(false)}
-        title={editUser ? `Edit Employee Account: ${editUser.name}` : "Add New Employee Account"}
-      >
-        <form onSubmit={handleSaveUser} className="space-y-4 text-xs">
-          {errorMsg && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label="Employee Full Name *"
-              value={userFormData.name}
-              onChange={(e) => setUserFormData({ ...userFormData, name: e.target.value })}
-              placeholder="e.g. Anand Sharma"
-              required
-            />
-
-            <Input
-              label="Login Email Address *"
-              type="email"
-              value={userFormData.email}
-              onChange={(e) => setUserFormData({ ...userFormData, email: e.target.value })}
-              placeholder="employee@msbpharma.com"
-              required
-            />
-
-            {!editUser && (
-              <div className="sm:col-span-2">
-                <Input
-                  label="Temporary Password *"
-                  type="password"
-                  value={userFormData.password}
-                  onChange={(e) => setUserFormData({ ...userFormData, password: e.target.value })}
-                  placeholder="Min 6 characters"
-                  required
-                />
-              </div>
-            )}
-
-            <Select
-              label="Staff Role Group *"
-              value={userFormData.role}
-              onChange={(e) => handleRoleChange(e.target.value)}
-              options={[
-                { label: "Sales & Marketing", value: "SALES" },
-                { label: "Inventory & Warehouse", value: "INVENTORY" },
-                { label: "Accounts & Finance", value: "ACCOUNTS" },
-                { label: "Super Administrator", value: "SUPER_ADMIN" },
-              ]}
-              required
-            />
-
-            <Input
-              label="Employee Category / Designation *"
-              value={userFormData.designation}
-              onChange={(e) => setUserFormData({ ...userFormData, designation: e.target.value })}
-              placeholder="e.g. Senior Salesperson, Warehouse Executive"
-              required
-            />
-          </div>
-
-          {/* Module Access Checkboxes */}
-          {userFormData.role !== "SUPER_ADMIN" && (
-            <div className="space-y-2 pt-2 border-t border-slate-100">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-800 uppercase text-[10px] tracking-wider">
-                  Configurable Module Access Permissions
-                </span>
-                <span className="text-[10px] text-slate-400">
-                  {userFormData.allowedModules.length} module(s) granted
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 rounded-lg bg-slate-50 border border-slate-200">
-                {ALL_MODULES.filter((m) => !m.adminOnly).map((m) => {
-                  const isChecked = userFormData.allowedModules.includes(m.key);
-
-                  return (
-                    <button
-                      key={m.key}
-                      type="button"
-                      onClick={() => toggleModule(m.key)}
-                      className={`flex items-start gap-2 p-2 rounded text-left transition-colors border ${
-                        isChecked
-                          ? "bg-blue-50 border-[#00488F]/30 text-[#00488F]"
-                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      {isChecked ? (
-                        <CheckSquare className="w-4 h-4 text-[#00488F] shrink-0 mt-0.5" />
-                      ) : (
-                        <Square className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
-                      )}
-                      <div>
-                        <div className="font-semibold text-[11px] leading-tight">{m.label}</div>
-                        <div className="text-[9px] text-slate-400 leading-tight mt-0.5">
-                          {m.description}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="pt-2 border-t border-slate-100">
-            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+      {tab === "company" ? (
+        <CompanyProfileForm />
+      ) : (
+        <>
+          <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
-                type="checkbox"
-                checked={userFormData.isActive}
-                onChange={(e) => setUserFormData({ ...userFormData, isActive: e.target.checked })}
-                className="rounded text-[#00488F] focus:ring-[#00488F]"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, email, phone, role…"
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#1B4DB3]/20"
               />
-              <span>Account Active (Enable Login)</span>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-slate-600">
+              <input type="checkbox" checked={showLeft} onChange={(e) => setShowLeft(e.target.checked)} />
+              Show employees who left
             </label>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button type="button" variant="outline" size="sm" onClick={() => setUserModalOpen(false)}>
-              Cancel
+            <Button variant="outline" size="sm" onClick={load} isLoading={loading}>
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </Button>
-            <Button type="submit" variant="primary" size="sm" isLoading={submitting}>
-              {editUser ? "Save Employee Changes" : "Create Employee Account"}
+            <Button size="sm" onClick={openAdd}>
+              <Plus className="w-3.5 h-3.5" /> Add Employee
             </Button>
           </div>
-        </form>
-      </Modal>
 
-      {/* Password Reset Modal */}
-      {passwordModalOpen && userForPassword && (
-        <Modal
-          isOpen={passwordModalOpen}
-          onClose={() => setPasswordModalOpen(false)}
-          title={`Reset Password: ${userForPassword.name}`}
-        >
-          <form onSubmit={handleResetPassword} className="space-y-4 text-xs">
-            {errorMsg && (
-              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{errorMsg}</span>
+          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+                <tr>
+                  <th className="py-3 px-3">Employee</th>
+                  <th className="py-3 px-3">Login Email</th>
+                  <th className="py-3 px-3">Role / Designation</th>
+                  <th className="py-3 px-3">Contact</th>
+                  <th className="py-3 px-3">Aadhaar</th>
+                  <th className="py-3 px-3">Joined</th>
+                  <th className="py-3 px-3">Last Day</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {shown.map((u) => (
+                  <tr key={u.id} className={u.formerEmail || !u.isActive ? "bg-slate-50/70 text-slate-500" : "hover:bg-slate-50/60"}>
+                    <td className="py-3 px-3 font-semibold text-slate-900">{u.name}</td>
+                    <td className="py-3 px-3">
+                      {u.formerEmail ? (
+                        <span title="Email handed over to a successor">
+                          {u.formerEmail} <span className="text-[10px] text-amber-700">(handed over)</span>
+                        </span>
+                      ) : (
+                        u.email
+                      )}
+                    </td>
+                    <td className="py-3 px-3">
+                      <span className="font-semibold">{roleLabel(u.role)}</span>
+                      {u.designation && <span className="block text-[11px] text-slate-500">{u.designation}</span>}
+                    </td>
+                    <td className="py-3 px-3 whitespace-nowrap">{u.phone || "-"}</td>
+                    <td className="py-3 px-3 font-mono">{mask(u.aadhaarNumber)}</td>
+                    <td className="py-3 px-3 whitespace-nowrap">{fmt(u.joiningDate)}</td>
+                    <td className="py-3 px-3 whitespace-nowrap">{fmt(u.lastWorkingDate)}</td>
+                    <td className="py-3 px-3">
+                      <StatusBadge status={u.formerEmail ? "CLOSED" : u.isActive ? "ACTIVE" : "INACTIVE"} />
+                    </td>
+                    <td className="py-3 px-3">
+                      <div className="flex justify-end gap-1">
+                        <button title="Edit" onClick={() => openEdit(u)} className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100">
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        {!u.formerEmail && (
+                          <>
+                            <button
+                              title="Reset password"
+                              onClick={() => {
+                                setPwUser(u);
+                                setNewPw("");
+                                setDialogError(null);
+                              }}
+                              className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100"
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                            </button>
+                            {u.isActive && u.role !== "SUPER_ADMIN" && (
+                              <button
+                                title="Employee left / hand over email"
+                                onClick={() => {
+                                  setLeaver(u);
+                                  setLwd(new Date().toISOString().slice(0, 10));
+                                  setWithSuccessor(true);
+                                  setSuccessor({ name: "", password: "", designation: u.designation || "" });
+                                  setSuccessorProfile({ ...PROFILE_BLANK, joiningDate: new Date().toISOString().slice(0, 10) });
+                                  setDialogError(null);
+                                }}
+                                className="p-1.5 rounded-md text-amber-600 hover:bg-amber-50"
+                              >
+                                <UserMinus className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </>
+                        )}
+                        {u.role !== "SUPER_ADMIN" && (
+                          <button
+                            title="Delete"
+                            onClick={() => {
+                              setDelUser(u);
+                              setDialogError(null);
+                            }}
+                            className="p-1.5 rounded-md text-rose-500 hover:bg-rose-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {!shown.length && (
+                  <tr>
+                    <td colSpan={9} className="p-8 text-center text-slate-400">
+                      {loading ? "Loading…" : "No employees match."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Aadhaar is masked in the list; open Edit to see full details. When someone leaves, use the leave button to record the last working date and hand their login email to the new employee.
+          </p>
+        </>
+      )}
+
+      {/* Add / Edit employee */}
+      {editOpen && (
+        <Modal isOpen onClose={() => setEditOpen(false)} title={editing ? `Edit Employee: ${editing.name}` : "Add Employee"} maxWidth="2xl">
+          <form onSubmit={save} className="space-y-5">
+            {formError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {formError}
               </div>
             )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Input label="Full Name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+              <Input label="Login Email *" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+              {!editing && <Input label="Temporary Password *" type="text" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={8} />}
+              <Select
+                label="Staff Role Group *"
+                value={form.role}
+                onChange={(e) =>
+                  // Keep screens already ticked; add the new role's defaults
+                  setForm({ ...form, role: e.target.value, allowedModules: Array.from(new Set([...form.allowedModules, ...(DEFAULT_ROLE_MODULES[e.target.value] || ["dashboard"])])) })
+                }
+                options={ROLE_OPTIONS}
+              />
+              <Input label="Designation" value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} placeholder="e.g. Purchase Executive" />
+              {editing && (
+                <label className="flex items-end gap-2 pb-2 text-xs font-semibold text-slate-700">
+                  <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+                  Login active
+                </label>
+              )}
+            </div>
 
-            <p className="text-slate-600">
-              Set a new login password for <strong className="text-slate-900">{userForPassword.name}</strong> ({userForPassword.email}).
-            </p>
+            <div className="rounded-lg border border-slate-200 p-4">
+              <p className="text-xs font-bold text-[#1B4DB3] mb-3">Employee details</p>
+              <ProfileFields value={profile} onChange={setProfile} />
+            </div>
 
-            <Input
-              label="New Password *"
-              type="password"
-              value={newPasswordInput}
-              onChange={(e) => setNewPasswordInput(e.target.value)}
-              placeholder="Minimum 6 characters"
-              required
-            />
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-              <Button type="button" variant="outline" size="sm" onClick={() => setPasswordModalOpen(false)}>
+            {form.role !== "SUPER_ADMIN" && (
+              <div className="rounded-lg border border-slate-200 p-4">
+                <p className="text-xs font-bold text-[#1B4DB3]">Screens this person can open</p>
+                <p className="text-[11px] text-slate-500 mb-3">
+                  {form.role === "OTHER" ? "View-only: they can open the ticked screens but cannot add, edit or delete anything." : "Pre-filled from the role; adjust if needed."}
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {modulesFor.map((m) => (
+                    <label key={m.key} className="flex items-center gap-2 text-xs text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={form.allowedModules.includes(m.key)}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            allowedModules: e.target.checked ? [...form.allowedModules, m.key] : form.allowedModules.filter((k) => k !== m.key),
+                          })
+                        }
+                      />
+                      {m.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              {formError && (
+                <span className="mr-auto flex items-center gap-1.5 text-xs font-semibold text-rose-700">
+                  <AlertCircle className="w-4 h-4 shrink-0" /> Not saved: {formError}
+                </span>
+              )}
+              <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" size="sm" isLoading={submitting}>
-                Update Password
+              <Button type="submit" isLoading={saving}>
+                {editing ? "Save Changes" : "Add Employee"}
               </Button>
             </div>
           </form>
         </Modal>
       )}
 
-      {/* Delete User Modal */}
-      {deleteModalOpen && userToDelete && (
-        <Modal
-          isOpen={deleteModalOpen}
-          onClose={() => setDeleteModalOpen(false)}
-          title="Delete / Deactivate Employee Account"
-        >
-          <div className="space-y-3 text-xs">
-            <p className="text-slate-700">
-              Are you sure you want to remove employee <strong className="text-slate-900">{userToDelete.name}</strong> ({userToDelete.email})?
-            </p>
-            <p className="text-slate-500 text-[11px]">
-              If this employee has created quotations, invoices, or audit entries, their account will be deactivated instead of deleted to preserve 21 CFR Part 11 audit records.
-            </p>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-              <Button variant="outline" size="sm" onClick={() => setDeleteModalOpen(false)}>
+      {/* Reset password */}
+      {pwUser && (
+        <Modal isOpen onClose={() => setPwUser(null)} title={`Reset password: ${pwUser.name}`} maxWidth="sm">
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              action(`/api/admin/users/${pwUser.id}/reset-password`, { method: "POST", body: JSON.stringify({ newPassword: newPw, password: newPw }) }, "Password reset", () => setPwUser(null));
+            }}
+          >
+            {dialogError && <p className="text-xs text-rose-600">{dialogError}</p>}
+            <Input label="New Password *" value={newPw} onChange={(e) => setNewPw(e.target.value)} minLength={8} required />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setPwUser(null)}>
                 Cancel
               </Button>
-              <Button variant="danger" size="sm" onClick={handleDeleteUser} isLoading={submitting}>
-                Confirm Removal
+              <Button type="submit" isLoading={busy}>
+                Reset Password
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Leave / handover */}
+      {leaver && (
+        <Modal isOpen onClose={() => setLeaver(null)} title={`${leaver.name} is leaving`} description="Records the last working date and stops their login. Their past work stays under their name." maxWidth="xl">
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              action(
+                `/api/admin/users/${leaver.id}/handover`,
+                {
+                  method: "POST",
+                  body: JSON.stringify({
+                    lastWorkingDate: lwd,
+                    successor: withSuccessor ? { ...successor, ...successorProfile } : undefined,
+                  }),
+                },
+                withSuccessor ? `${leaver.email} now belongs to ${successor.name}` : `${leaver.name} marked as left`,
+                () => setLeaver(null)
+              );
+            }}
+          >
+            {dialogError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {dialogError}
+              </div>
+            )}
+            <Input label="Last Working Date *" type="date" value={lwd} onChange={(e) => setLwd(e.target.value)} required />
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+              <input type="checkbox" checked={withSuccessor} onChange={(e) => setWithSuccessor(e.target.checked)} />
+              Hand over the login email <span className="font-mono text-[#1B4DB3]">{leaver.email}</span> to a new employee
+            </label>
+            {withSuccessor && (
+              <div className="rounded-lg border border-slate-200 p-4 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <Input label="New Employee Name *" value={successor.name} onChange={(e) => setSuccessor({ ...successor, name: e.target.value })} required />
+                  <Input label="Temporary Password *" value={successor.password} onChange={(e) => setSuccessor({ ...successor, password: e.target.value })} minLength={8} required />
+                  <Input label="Designation" value={successor.designation} onChange={(e) => setSuccessor({ ...successor, designation: e.target.value })} />
+                </div>
+                <ProfileFields value={successorProfile} onChange={setSuccessorProfile} />
+                <p className="text-[11px] text-slate-500">The new employee gets the same role and screens as {leaver.name}. Joining date is required.</p>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button type="button" variant="outline" onClick={() => setLeaver(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="danger" isLoading={busy}>
+                {withSuccessor ? "Confirm & Hand Over" : "Mark as Left"}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Delete */}
+      {delUser && (
+        <Modal isOpen onClose={() => setDelUser(null)} title={`Delete ${delUser.name}?`} maxWidth="sm">
+          <div className="space-y-3 text-sm">
+            <p className="text-slate-600">If this employee has records (quotations, invoices, POs…), the account is deactivated instead of deleted so history is kept.</p>
+            {dialogError && <p className="text-xs text-rose-600">{dialogError}</p>}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setDelUser(null)}>
+                Cancel
+              </Button>
+              <Button variant="danger" isLoading={busy} onClick={() => action(`/api/admin/users/${delUser.id}`, { method: "DELETE" }, "Employee removed", () => setDelUser(null))}>
+                Delete
               </Button>
             </div>
           </div>

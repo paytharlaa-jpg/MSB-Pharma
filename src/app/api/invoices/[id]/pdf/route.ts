@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { generateInvoicePdf } from "@/lib/invoice-pdf";
 import { loadInvoiceProfile } from "@/lib/invoice-profile-server";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "invoices");
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {

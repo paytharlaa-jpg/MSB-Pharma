@@ -1,0 +1,175 @@
+MSB PHARMACHEM - BUSINESS PORTAL
+UPDATE REPORT - 27 November 2026
+=================================
+
+All the changes you asked for in your last document are now done.
+Below is what changed in each section.
+
+
+1. ENQUIRIES
+------------
+- Add enquiries by hand using the "Add Enquiry" button.
+- Bulk upload enquiries from Excel. A ready-made template can be downloaded.
+
+
+2. PRODUCT MASTER
+-----------------
+- Products are grouped by category: APIs, Intermediates, Excipients,
+  Impurities, Specialty Chemicals and Pellets.
+- Categories can be added, renamed and deleted.
+- Products can be added, edited and deleted.
+- Bulk upload and download of the full product list (Excel).
+- The old products were removed and your new list was loaded exactly
+  as given: 360 products.
+
+
+3. INVENTORY
+------------
+- New "Stock Ledger" screen: Opening stock, Receipts, Dispatches and
+  Closing stock for any date range. Click a product to see every
+  movement (GRN, invoice, return) with its running balance.
+  Downloadable in Excel.
+- Stock now updates by itself:
+    * GRN (accepted quantity)            -> stock IN
+    * Tax invoice                         -> stock OUT
+    * Export invoice                      -> stock OUT
+    * Sales return marked "Accept & restock" -> stock IN
+  Editing or deleting any of these documents corrects the stock.
+- New "Purchase Requirement" screen:
+    Required Qty = Accepted Quotation Qty - Closing Stock - Open PO Qty
+  Downloadable in Excel.
+- The reorder alert now only shows products that have a minimum stock set.
+
+
+4. EMPLOYEES
+------------
+- New details: address, contact numbers, Aadhaar, PAN, bank name,
+  account number, branch, IFSC, joining date, last working date.
+- Resignation / handover: when an employee leaves, their company email
+  ID can be moved to the new employee, with the new person's joining
+  date. The leaver keeps a record of the old email.
+- New roles: "Purchases / Procurement", and "Other" (can only view the
+  screens you choose, cannot add or change anything).
+
+
+5. CUSTOMERS
+------------
+- New fields: country, city / location, sales person.
+- Edit, block and release customers.
+- Bulk upload from Excel (template provided).
+- Full customer list download - Super Admin only.
+
+
+6. SUPPLIERS
+------------
+- New fields: country, city / location, drug / manufacturing licence no.
+- Edit, block and release suppliers.
+- Bulk upload from Excel (template provided).
+- Full supplier list download, with entry-wise columns - Super Admin only.
+
+
+7. PURCHASE ORDERS
+------------------
+- New PO format, as per your Purchase Order PDF.
+- PO number format: MSB/PO/2026-27/001
+- All supplier, delivery and GST details. Within Telangana = CGST + SGST;
+  other states = IGST (chosen automatically).
+- Payment details for every PO: Total, Paid, Due, Due Date, and an
+  "Overdue" flag. Each payment (date, mode, UTR / cheque no.) is recorded.
+- PO matched against GRN: ordered qty vs received qty, received value,
+  balance and GRN remarks. Linking a GRN to its PO fills in the supplier
+  and pending items, and the PO status changes by itself
+  (Issued -> Partly Received -> Completed).
+- "Required Products" button: shows what must be purchased and can
+  create a PO for those quantities in one click.
+- Purchase Register download (Excel).
+- PO PDF printed with the purchases email.
+
+
+8. QUOTATIONS
+-------------
+- Columns: Product, Qty, Unit Price, Amount, GST, Grand Total, Remarks.
+  Grade / CAS number and HSN can be added for each line as well.
+- Products are picked from the Product Master. Grade and CAS fill in
+  automatically.
+- Status: Draft, Sent, Accepted, Rejected, Expired, Invoiced.
+- PDF printed with sales@msbpharmachem.com.
+- Quotation Register download (Excel).
+- "Issue Proforma" button turns a quotation into a Proforma Invoice.
+
+
+9. PROFORMA INVOICE (new)
+-------------------------
+- Same format as your Domestic Proforma Invoice PDF.
+- Number format: MSB/PI/2026-27/001
+- Can be created from a quotation (everything fills in) or from scratch.
+- PDF download, plus a Proforma Register in Excel.
+
+
+10. EXPORT INVOICE AND PACKING LIST (new)
+-----------------------------------------
+- One entry creates both documents, each in your format:
+    Export Invoice : MSB/E/26-27/001  (kept within the 16-character GST limit)
+    Packing List   : MSB/PL/2026-27/001
+- Batch, mfg / expiry dates, packages, net / tare / gross weight,
+  currency, Incoterms, ports, freight and insurance.
+- Export Register download (Excel).
+
+
+11. SALES RETURN (new)
+----------------------
+- Same format as your Sales Return (Domestic) document.
+- Number format: MSB/SR/2026-27/001
+- Pick the original tax invoice and the customer and products fill in.
+- Return reasons, QC decision, and resolution (credit note, replacement,
+  refund, etc.).
+- Sales Return Register download (Excel).
+
+
+12. TAX INVOICE - TERMS AND CONDITIONS
+--------------------------------------
+- Fixed: the full Terms & Conditions now always print on the invoice.
+  Earlier, a one-line note typed on an invoice replaced the full terms.
+  That note is now printed as an extra point after the standard terms.
+
+
+13. COMPANY DETAILS (editable by the Super Admin)
+-------------------------------------------------
+- Under Settings > Company Profile you can change:
+    * phone, email and the sales / purchase emails
+    * GSTIN, PAN, IEC, drug licence
+    * bank details, LUT / ARN
+    * the terms printed on each document
+- Current website details are used for now:
+  +91 8008335333, mohank9@gmail.com.
+
+
+14. REPORTS
+-----------
+- The Reports page has download buttons for all the new registers:
+  Purchase, Quotation, Proforma, Export Invoice, Sales Return,
+  Stock Ledger and Purchase Requirement.
+
+
+TESTING DONE
+------------
+- Full cycle tested:
+    Quotation -> Proforma -> Purchase Order -> Payment -> GRN
+    -> Tax Invoice -> Export Invoice -> Sales Return
+  GST totals, payment balances, PO vs GRN matching, the requirement
+  figure and the stock ledger all came out correct.
+- All new PDFs open on one page. All Excel downloads work.
+- Access rights checked: for example, the Sales login cannot open
+  Purchase Orders.
+- Test entries were deleted after testing.
+
+
+PLEASE NOTE
+-----------
+- Stock moves only for invoice / GRN lines whose product name matches
+  the Product Master. Always pick products from the list.
+- Numbering continues from the earlier entries, so the next new-format
+  PO will not start at 001. Test entries also used up a few numbers.
+- For live use online, the database needs to move to a hosted database
+  (for example Neon or Supabase). Normal Vercel hosting does not keep
+  saved data permanently.

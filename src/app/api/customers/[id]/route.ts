@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const authUser = await requireModule(request, "customers");
+  if (!authUser) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const { id } = await params;
     const customer = await prisma.customer.findUnique({
@@ -37,7 +39,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getSessionUser(request);
+    const user = await requireModule(request, "customers", { write: true });
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -80,7 +82,7 @@ export async function PUT(
     }
 
     // Standard field update
-    const { name, contactPerson, email, phone, address, gstin, pan, notes } = body;
+    const { name, contactPerson, email, phone, address, gstin, pan, notes, city, state, country, salesPerson } = body;
     const updated = await prisma.customer.update({
       where: { id },
       data: {
@@ -92,6 +94,10 @@ export async function PUT(
         gstin: gstin !== undefined ? (gstin?.trim() || null) : existing.gstin,
         pan: pan !== undefined ? (pan?.trim() || null) : existing.pan,
         notes: notes !== undefined ? (notes?.trim() || null) : existing.notes,
+        city: city !== undefined ? (city?.trim() || null) : existing.city,
+        state: state !== undefined ? (state?.trim() || null) : existing.state,
+        country: country !== undefined ? (country?.trim() || "India") : existing.country,
+        salesPerson: salesPerson !== undefined ? (salesPerson?.trim() || null) : existing.salesPerson,
       },
     });
 
@@ -116,7 +122,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getSessionUser(request);
+    const user = await requireModule(request, "customers", { write: true });
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

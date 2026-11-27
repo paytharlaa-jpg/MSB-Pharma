@@ -17,6 +17,20 @@ model User {
   designation  String?  // e.g. "Sales Executive", "Inventory Specialist", "Accounts Officer"
   allowedModules String? // JSON array e.g. ["inventory","quotations","products"]
   isActive     Boolean  @default(true)
+
+  // Employee profile (visible to Super Admin only)
+  phone           String?
+  alternatePhone  String?
+  address         String?
+  aadhaarNumber   String?
+  panNumber       String?
+  bankName        String?
+  bankAccountNo   String?
+  bankBranch      String?
+  bankIfsc        String?
+  joiningDate     DateTime?
+  lastWorkingDate DateTime?
+  formerEmail     String?  // login email this person used before leaving (handed over to a successor)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -45,11 +59,16 @@ model Customer {
   gstin         String?
   pan           String?
   notes         String?
+  city          String?
+  state         String?
+  country       String   @default("India")
+  salesPerson   String?
   isBlocked     Boolean  @default(false)
   blockReason   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  proformas        ProformaInvoice[]
   quotations       Quotation[]
   invoices         Invoice[]
   deliveryChallans DeliveryChallan[]
@@ -66,6 +85,10 @@ model Supplier {
   gstin         String?
   pan           String?
   notes         String?
+  city          String?
+  state         String?
+  country       String   @default("India")
+  drugLicenceNo String?
   isBlocked     Boolean  @default(false)
   blockReason   String?
   createdAt     DateTime @default(now())
@@ -97,6 +120,8 @@ model Product {
   therapeuticCategory String?  // e.g. Cardiovascular
   casNumber           String?  // e.g. 344423-98-9
   ihDmf               String?  // e.g. Yes / DMF Available
+  subCategory         String?  // e.g. excipient class, impurity group, API end use
+  strength            String?  // e.g. pellet API percentage
   description         String?
   unitOfMeasurement   String   @default("KG")
   minimumStock        Float    @default(0)
@@ -112,6 +137,9 @@ model Product {
   quotationItems      QuotationItem[]
   invoiceItems        InvoiceItem[]
   challanItems        DeliveryChallanItem[]
+  proformaItems       ProformaItem[]
+  exportItems         ExportInvoiceItem[]
+  returnItems         SalesReturnItem[]
 }
 
 // 6. Product Batch & Expiry Records
@@ -139,9 +167,9 @@ model ProductBatch {
 
 // 7. Manual Stock Adjustments (Audit Trail)
 model StockAdjustment {
-  id                String       @id @default(cuid())
-  batchId           String
-  batch             ProductBatch @relation(fields: [batchId], references: [id])
+  id                String        @id @default(cuid())
+  batchId           String?
+  batch             ProductBatch? @relation(fields: [batchId], references: [id])
   productId         String
   product           Product      @relation(fields: [productId], references: [id])
   type              String       // "OPENING_BALANCE", "INCREASE", "DECREASE", "RECONCILIATION"
@@ -150,6 +178,8 @@ model StockAdjustment {
   quantityAfter     Float
   reason            String
   documentRef       String?      // Reference to GRN or invoice or manual slip
+  sourceType        String?      // "GRN", "INVOICE", "EXPORT_INVOICE", "SALES_RETURN" (null = manual)
+  sourceId          String?
   performedByUserId String
   performedBy       User         @relation(fields: [performedByUserId], references: [id])
   createdAt         DateTime     @default(now())
@@ -203,6 +233,33 @@ model PurchaseOrder {
   notes                String?
   paymentTerms         String?
   totalAmount          Float               @default(0)
+
+  // As per the client's Purchase Order format
+  supplierQuotationRef String?
+  quotationValidTill   DateTime?
+  requiredDeliveryDate DateTime?
+  customerOrderRef     String?
+  placeOfSupply        String              @default("36-Telangana")
+  reverseCharge        String              @default("No")
+  deliverToAddress     String?
+  deliveryState        String?
+  deliveryContact      String?
+  deliveryTerms        String?
+  modeOfTransport      String?
+  freightTerms         String?
+  freightAmount        Float               @default(0)
+  taxableAmount        Float               @default(0)
+  cgstAmount           Float               @default(0)
+  sgstAmount           Float               @default(0)
+  igstAmount           Float               @default(0)
+  roundOff             Float               @default(0)
+  terms                String?
+
+  // Payment tracking
+  paidAmount           Float               @default(0)
+  paymentDueDate       DateTime?
+  paymentStatus        String              @default("UNPAID") // UNPAID, PARTIALLY_PAID, PAID
+  payments             PurchasePayment[]
   createdByUserId      String
   createdBy            User                @relation(fields: [createdByUserId], references: [id])
   createdAt            DateTime            @default(now())
@@ -216,12 +273,32 @@ model PurchaseOrderItem {
   id              String        @id @default(cuid())
   purchaseOrderId String
   purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  productId       String
-  product         Product       @relation(fields: [productId], references: [id])
+  productId       String?
+  product         Product?      @relation(fields: [productId], references: [id])
+  description     String        @default("")
+  specification   String?       // grade / pharmacopoeia / specification
+  casNumber       String?
+  hsnCode         String?
+  packing         String?
   quantity        Float
   unit            String        @default("KG")
   unitPrice       Float
+  taxableValue    Float         @default(0)
+  gstRate         Float         @default(18)
+  gstAmount       Float         @default(0)
   lineTotal       Float
+}
+
+model PurchasePayment {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  amount          Float
+  paymentDate     DateTime      @default(now())
+  paymentMethod   String        @default("NEFT/RTGS")
+  referenceNumber String?
+  notes           String?
+  createdAt       DateTime      @default(now())
 }
 
 // 11. Goods Receipt Notes (GRN)
@@ -300,9 +377,21 @@ model Quotation {
   customer        Customer        @relation(fields: [customerId], references: [id])
   quotationDate   DateTime        @default(now())
   validUntilDate  DateTime?
-  status          String          @default("DRAFT") // "DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED"
+  status          String          @default("DRAFT") // "DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED", "INVOICED"
   notes           String?
   terms           String?
+  enquiryRef      String?
+  placeOfSupply   String          @default("36-Telangana")
+  paymentTerms    String?
+  deliveryTerms   String?
+  modeOfTransport String?
+  freightTerms    String?
+  freightAmount   Float           @default(0)
+  cgstAmount      Float           @default(0)
+  sgstAmount      Float           @default(0)
+  igstAmount      Float           @default(0)
+  remarks         String?
+  proformas       ProformaInvoice[]
   subtotal        Float           @default(0)
   taxRate         Float           @default(18) // 18% GST typical
   taxAmount       Float           @default(0)
@@ -318,16 +407,23 @@ model Quotation {
 }
 
 model QuotationItem {
-  id          String    @id @default(cuid())
-  quotationId String
-  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
-  productId   String
-  product     Product   @relation(fields: [productId], references: [id])
-  description String?
-  quantity    Float
-  unit        String    @default("KG")
-  unitPrice   Float
-  lineTotal   Float
+  id            String    @id @default(cuid())
+  quotationId   String
+  quotation     Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  productId     String?
+  product       Product?  @relation(fields: [productId], references: [id])
+  description   String?
+  specification String?
+  casNumber     String?
+  hsnCode       String?
+  packing       String?
+  quantity      Float
+  unit          String    @default("KG")
+  unitPrice     Float
+  gstRate       Float     @default(18)
+  taxableValue  Float     @default(0)
+  gstAmount     Float     @default(0)
+  lineTotal     Float
 }
 
 // 13. Invoices and Payment Tracking
@@ -392,6 +488,7 @@ model Invoice {
   items            InvoiceItem[]
   payments         PaymentRecord[]
   deliveryChallans DeliveryChallan[]
+  salesReturns     SalesReturn[]
 }
 
 model InvoiceItem {
@@ -464,8 +561,9 @@ model DeliveryChallanItem {
   id                String          @id @default(cuid())
   deliveryChallanId String
   deliveryChallan   DeliveryChallan @relation(fields: [deliveryChallanId], references: [id], onDelete: Cascade)
-  productId         String
-  product           Product         @relation(fields: [productId], references: [id])
+  productId         String?
+  product           Product?        @relation(fields: [productId], references: [id])
+  description       String          @default("")
   batchId           String?
   batch             ProductBatch?   @relation(fields: [batchId], references: [id])
   quantity          Float
@@ -566,3 +664,209 @@ model Notification {
   @@index([createdAt])
 }
 
+
+
+// ---------------------------------------------------------------------------
+// Proforma Invoice (domestic, issued from an accepted quotation)
+// ---------------------------------------------------------------------------
+model ProformaInvoice {
+  id                String         @id @default(cuid())
+  proformaNumber    String         @unique
+  proformaDate      DateTime       @default(now())
+  quotationId       String?
+  quotation         Quotation?     @relation(fields: [quotationId], references: [id])
+  customerId        String?
+  customer          Customer?      @relation(fields: [customerId], references: [id])
+  buyerName         String
+  buyerAddress      String?
+  buyerState        String?
+  buyerGstin        String?
+  buyerDrugLicence  String?
+  buyerContact      String?
+  consigneeSame     Boolean        @default(true)
+  consigneeName     String?
+  consigneeAddress  String?
+  consigneeState    String?
+  consigneeGstin    String?
+  consigneeContact  String?
+  enquiryRef        String?
+  validity          String?
+  placeOfSupply     String         @default("36-Telangana")
+  leadTime          String?
+  paymentTerms      String?
+  deliveryTerms     String?
+  modeOfTransport   String?
+  freightTerms      String?
+  freightAmount     Float          @default(0)
+  subtotal          Float          @default(0)
+  cgstAmount        Float          @default(0)
+  sgstAmount        Float          @default(0)
+  igstAmount        Float          @default(0)
+  grandTotal        Float          @default(0)
+  terms             String?
+  status            String         @default("ISSUED") // ISSUED, CONFIRMED, CANCELLED
+  createdByUserId   String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  items             ProformaItem[]
+}
+
+model ProformaItem {
+  id            String          @id @default(cuid())
+  proformaId    String
+  proforma      ProformaInvoice @relation(fields: [proformaId], references: [id], onDelete: Cascade)
+  productId     String?
+  product       Product?        @relation(fields: [productId], references: [id])
+  description   String
+  specification String?
+  casNumber     String?
+  hsnCode       String?
+  packing       String?
+  quantity      Float
+  unit          String          @default("KG")
+  unitPrice     Float
+  gstRate       Float           @default(18)
+  amount        Float           @default(0)
+  gstAmount     Float           @default(0)
+}
+
+// ---------------------------------------------------------------------------
+// Export Invoice (commercial invoice under LUT) + Packing List details
+// ---------------------------------------------------------------------------
+model ExportInvoice {
+  id                  String              @id @default(cuid())
+  invoiceNumber       String              @unique
+  invoiceDate         DateTime            @default(now())
+  buyerOrderRef       String?
+  proformaRef         String?
+  lutArn              String?
+  otherReference      String?
+  consigneeName       String
+  consigneeAddress    String?
+  consigneeCountry    String?
+  consigneeContact    String?
+  consigneeTaxId      String?
+  buyerSame           Boolean             @default(true)
+  buyerName           String?
+  buyerAddress        String?
+  buyerCountry        String?
+  buyerContact        String?
+  manufacturerName    String?
+  manufacturerAddress String?
+  countryOfOrigin     String              @default("India")
+  finalDestination    String?
+  placeOfReceipt      String?
+  portOfLoading       String?
+  portOfDischarge     String?
+  incoterms           String?
+  paymentTerms        String?
+  modeOfShipment      String?
+  vesselFlightNo      String?
+  containerNo         String?
+  marksAndNumbers     String?
+  packagesDescription String?
+  currency            String              @default("USD")
+  fobValue            Float               @default(0)
+  freight             Float               @default(0)
+  insurance           Float               @default(0)
+  totalValue          Float               @default(0)
+  totalPackages       Int                 @default(0)
+  totalNetWeight      Float               @default(0)
+  totalTareWeight     Float               @default(0)
+  totalGrossWeight    Float               @default(0)
+  // Packing list header
+  packingListNumber   String?             @unique
+  packingListDate     DateTime?
+  packageDimensions   String?
+  totalVolume         String?
+  storageCondition    String?
+  declaration         String?
+  status              String              @default("ISSUED")
+  createdByUserId     String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  items               ExportInvoiceItem[]
+}
+
+model ExportInvoiceItem {
+  id              String        @id @default(cuid())
+  exportInvoiceId String
+  exportInvoice   ExportInvoice @relation(fields: [exportInvoiceId], references: [id], onDelete: Cascade)
+  productId       String?
+  product         Product?      @relation(fields: [productId], references: [id])
+  description     String
+  hsCode          String?
+  batchNumber     String?
+  mfgDate         DateTime?
+  expDate         DateTime?
+  packing         String?       // e.g. 25 kg drum
+  packages        String?       // e.g. 10 x 25 kg drums
+  packageCount    Int           @default(0)
+  netWeight       Float         @default(0)
+  tareWeight      Float         @default(0)
+  grossWeight     Float         @default(0)
+  rate            Float         @default(0)
+  amount          Float         @default(0)
+}
+
+// ---------------------------------------------------------------------------
+// Sales Return Note (domestic, against a tax invoice; credit note reference)
+// ---------------------------------------------------------------------------
+model SalesReturn {
+  id                String            @id @default(cuid())
+  returnNumber      String            @unique
+  returnDate        DateTime          @default(now())
+  invoiceId         String?
+  invoice           Invoice?          @relation(fields: [invoiceId], references: [id])
+  originalInvoiceRef String?
+  customerName      String
+  customerAddress   String?
+  customerState     String?
+  placeOfSupply     String            @default("36-Telangana")
+  customerGstin     String?
+  customerDrugLicence String?
+  customerContact   String?
+  customerPoRef     String?
+  authorisationRef  String?
+  transportRef      String?
+  ewayBillNumber    String?
+  dateReceived      DateTime?
+  verifiedBy        String?
+  packagesCondition String?
+  returnType        String            @default("PARTIAL") // FULL, PARTIAL
+  reasons           String            @default("[]")      // JSON array of reason keys
+  reasonDetails     String?
+  qcDisposition     String?           // ACCEPT_RESTOCK, QUARANTINE, REJECT_DESTROY, RETURN_TO_SUPPLIER
+  qcRemarks         String?
+  resolution        String?           // CREDIT_NOTE, REPLACEMENT, REFUND, ADJUST_NEXT_INVOICE
+  creditNoteRef     String?
+  remarks           String?
+  taxableAmount     Float             @default(0)
+  cgstAmount        Float             @default(0)
+  sgstAmount        Float             @default(0)
+  igstAmount        Float             @default(0)
+  roundOff          Float             @default(0)
+  totalAmount       Float             @default(0)
+  createdByUserId   String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  items             SalesReturnItem[]
+}
+
+model SalesReturnItem {
+  id              String      @id @default(cuid())
+  salesReturnId   String
+  salesReturn     SalesReturn @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
+  productId       String?
+  product         Product?    @relation(fields: [productId], references: [id])
+  description     String
+  hsnCode         String?
+  batchNumber     String?
+  quantity        Float
+  unit            String      @default("KG")
+  rate            Float       @default(0)
+  taxableValue    Float       @default(0)
+  gstRate         Float       @default(18)
+  gstAmount       Float       @default(0)
+  condition       String?     // GOOD, DAMAGED, EXPIRED
+}

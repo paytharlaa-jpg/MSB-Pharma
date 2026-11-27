@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import {
+  BookOpen,
+  PackageSearch,
   Boxes,
   Plus,
   ArrowUpDown,
@@ -16,6 +19,7 @@ import {
   X,
   AlertCircle,
 } from "lucide-react";
+import { StockLedger, RequirementReport } from "@/components/dashboard/StockReports";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -65,7 +69,7 @@ interface StockAdjustment {
 }
 
 export default function InventoryPage() {
-  const [activeTab, setActiveTab] = useState<"stock" | "batches" | "adjustments">("stock");
+  const [activeTab, setActiveTab] = useState<"stock" | "batches" | "adjustments" | "ledger" | "requirement">("stock");
   const [stockSummary, setStockSummary] = useState<StockProduct[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [adjustments, setAdjustments] = useState<StockAdjustment[]>([]);
@@ -222,6 +226,9 @@ export default function InventoryPage() {
 
   return (
     <div className="space-y-6">
+      <Suspense fallback={null}>
+        <TabFromUrl onTab={setActiveTab} />
+      </Suspense>
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -283,7 +290,8 @@ export default function InventoryPage() {
             <h4 className="font-bold text-amber-800">Reorder Alert: {lowStockAlerts.length} item(s) below threshold</h4>
             <p className="text-[11px] text-amber-700 mt-0.5">
               The following materials have fallen below minimum safety stock levels:{" "}
-              {lowStockAlerts.map((p) => `${p.name} (${p.totalStock} ${p.unit})`).join(", ")}.
+              {lowStockAlerts.slice(0, 10).map((p) => `${p.name} (${p.totalStock} ${p.unit})`).join(", ")}
+              {lowStockAlerts.length > 10 ? ` and ${lowStockAlerts.length - 10} more.` : "."}
             </p>
           </div>
         </div>
@@ -303,7 +311,7 @@ export default function InventoryPage() {
       )}
 
       {/* Tabs Row */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         <button
           onClick={() => setActiveTab("stock")}
           className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
@@ -339,10 +347,34 @@ export default function InventoryPage() {
           <History className="w-3.5 h-3.5" />
           <span>Stock Adjustments Audit ({adjustments.length})</span>
         </button>
+
+        <button
+          onClick={() => setActiveTab("ledger")}
+          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            activeTab === "ledger"
+              ? "bg-[#00488F] text-white shadow-xs"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          }`}
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>Stock Ledger</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("requirement")}
+          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            activeTab === "requirement"
+              ? "bg-[#00488F] text-white shadow-xs"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          }`}
+        >
+          <PackageSearch className="w-3.5 h-3.5" />
+          <span>Purchase Requirement</span>
+        </button>
       </div>
 
       {/* Search Input */}
-      {activeTab !== "adjustments" && (
+      {(activeTab === "stock" || activeTab === "batches") && (
         <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -360,6 +392,9 @@ export default function InventoryPage() {
           </div>
         </div>
       )}
+
+      {activeTab === "ledger" && <StockLedger />}
+      {activeTab === "requirement" && <RequirementReport />}
 
       {/* Tab 1: Product Stock Overview */}
       {activeTab === "stock" && (
@@ -733,4 +768,14 @@ export default function InventoryPage() {
       </Modal>
     </div>
   );
+}
+
+type InventoryTab = "stock" | "batches" | "adjustments" | "ledger" | "requirement";
+/** Opens a tab from the URL (?tab=ledger), also when the sidebar link is clicked on this page. */
+function TabFromUrl({ onTab }: { onTab: (t: InventoryTab) => void }) {
+  const tab = useSearchParams().get("tab");
+  useEffect(() => {
+    if (tab === "ledger" || tab === "requirement" || tab === "batches" || tab === "adjustments" || tab === "stock") onTab(tab);
+  }, [tab, onTab]);
+  return null;
 }

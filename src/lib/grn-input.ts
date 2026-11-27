@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 /** Shape posted by the GRN form (create + update). */
 export interface GrnInput {
   receiptDate?: string;
+  purchaseOrderId?: string | null;
   receiptTime?: string;
   supplierName?: string;
   supplierAddress?: string;
@@ -24,6 +25,7 @@ export interface GrnInput {
   remarks?: string;
   signatories?: Record<string, { name?: string; date?: string }>;
   items?: Array<{
+    productId?: string | null;
     materialDescription?: string;
     batchNumber?: string;
     mfgDate?: string;
@@ -63,6 +65,7 @@ export function parseGrnInput(body: GrnInput) {
       const accepted = num(i.acceptedQuantity) ?? Math.max(received - rejected, 0);
       const containers = num(i.numContainers);
       return {
+        productId: str(i.productId),
         materialDescription: str(i.materialDescription)!,
         batchNumber: str(i.batchNumber) || "",
         mfgDate: date(i.mfgDate),
@@ -79,6 +82,7 @@ export function parseGrnInput(body: GrnInput) {
   if (items.length === 0) errors.push("Add at least one material line");
 
   const data = {
+    purchaseOrderId: str(body.purchaseOrderId),
     receiptDate: date(body.receiptDate) ?? new Date(),
     receiptTime: str(body.receiptTime),
     supplierName: supplierName || "",

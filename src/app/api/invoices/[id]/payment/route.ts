@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
 import { paymentStatusFor } from "@/lib/invoice-input";
 import { r2 } from "@/lib/company";
@@ -18,7 +18,7 @@ async function syncInvoiceTotals(tx: Parameters<Parameters<typeof prisma.$transa
 }
 
 export async function POST(request: Request, { params }: Ctx) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "invoices", { write: true });
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
@@ -72,7 +72,7 @@ export async function POST(request: Request, { params }: Ctx) {
 
 /** DELETE /api/invoices/:id/payment?paymentId=... — removes a wrongly recorded payment. */
 export async function DELETE(request: Request, { params }: Ctx) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "invoices", { write: true });
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {

@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { generateDocumentNumber } from "@/lib/document-number";
 import { createAuditLog } from "@/lib/audit";
+import { notifyLeadAssigned } from "@/lib/lead-notify";
 import { sendNotificationEmail, buildNewEnquiryEmailHtml } from "@/lib/email-service";
 import { getWhatsAppClickToChatUrl } from "@/lib/whatsapp-service";
 
 export async function GET(request: Request) {
   try {
-    const user = await requireAdmin(request);
+    const user = await requireModule(request, "enquiries");
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -141,7 +142,8 @@ export async function POST(request: Request) {
       const eligibleStaff = await prisma.user.findMany({
         where: {
           isActive: true,
-          role: { in: ["SUPER_ADMIN", "SALES"] },
+          // New website enquiries go to the admin only; employees are notified when a lead is assigned to them
+          role: "SUPER_ADMIN",
         },
         select: { id: true },
       });
@@ -192,7 +194,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const user = await requireAdmin(request);
+    const user = await requireModule(request, "enquiries", { write: true });
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -214,6 +216,9 @@ export async function PATCH(request: Request) {
       data.assignedToName = name || null;
     }
 
+    const before = await prisma.enquiry.findUnique({ where: { id }, select: { assignedToName: true } });
+    // Name cleared or changed to someone else: drop the old account link (re-linked below)
+    if (assignedToName !== undefined && assignedToUserId === undefined && (data.assignedToName ?? null) !== (before?.assignedToName ?? null)) data.assignedToUserId = null;
     const updated = await prisma.enquiry.update({
       where: { id },
       data,
@@ -221,6 +226,11 @@ export async function PATCH(request: Request) {
         assignedTo: { select: { id: true, name: true, email: true } },
       },
     });
+
+    // Tell the employee a lead was assigned to them (only when the assignee actually changed)
+    if (data.assignedToName && data.assignedToName !== before?.assignedToName) {
+      await notifyLeadAssigned(updated, data.assignedToName, user);
+    }
 
     await createAuditLog({
       entityType: "ENQUIRY",

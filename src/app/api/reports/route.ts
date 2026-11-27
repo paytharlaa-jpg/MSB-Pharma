@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { generateCsvString } from "@/lib/excel-export";
 import { createAuditLog } from "@/lib/audit";
 import { grnSearchWhere } from "@/lib/grn-input";
@@ -40,7 +40,7 @@ interface Report {
  * The GST Sales Register itself lives at /api/reports/sales-register.
  */
 export async function GET(request: Request) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "reports");
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {

@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { generateDocumentNumber } from "@/lib/document-number";
 import { createAuditLog } from "@/lib/audit";
 import { parseGrnInput, grnSearchWhere, GrnInput } from "@/lib/grn-input";
+import { postGrnStock, poSupplierId } from "@/lib/doc-stock";
+import { syncPoReceiptStatus } from "@/lib/po-data";
 
 export async function GET(request: Request) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "grn");
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
@@ -27,7 +29,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "grn", { write: true });
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
@@ -35,17 +37,24 @@ export async function POST(request: Request) {
     const { errors, data, items } = parseGrnInput(body);
     if (errors.length) return NextResponse.json({ error: errors.join(". ") }, { status: 400 });
 
-    const grnNumber = await generateDocumentNumber("GRN");
-    const grn = await prisma.goodsReceiptNote.create({
-      data: {
-        ...data,
-        grnNumber,
-        status: "VERIFIED",
-        receivedByUserId: user.id,
-        items: { create: items },
-      },
-      include: { items: true },
+    const grn = await prisma.$transaction(async (tx) => {
+      const grnNumber = await generateDocumentNumber("GRN", tx);
+      const created = await tx.goodsReceiptNote.create({
+        data: {
+          ...data,
+          supplierId: await poSupplierId(tx, data.purchaseOrderId),
+          grnNumber,
+          status: "VERIFIED",
+          receivedByUserId: user.id,
+          items: { create: items },
+        },
+        include: { items: true },
+      });
+      await postGrnStock(tx, created.id, user.id);
+      return created;
     });
+    const grnNumber = grn.grnNumber;
+    if (data.purchaseOrderId) await syncPoReceiptStatus(data.purchaseOrderId);
 
     await createAuditLog({
       entityType: "GRN",

@@ -20,6 +20,7 @@ import {
 import { UQC_OPTIONS } from "@/lib/company";
 
 interface GrnItem {
+  productId?: string | null;
   materialDescription: string;
   batchNumber: string;
   mfgDate: string;
@@ -34,6 +35,7 @@ interface GrnItem {
 }
 
 interface GrnForm {
+  purchaseOrderId: string;
   receiptDate: string;
   receiptTime: string;
   supplierName: string;
@@ -61,6 +63,7 @@ interface GrnForm {
 interface GrnRecord {
   id: string;
   grnNumber: string;
+  purchaseOrderId: string | null;
   receiptDate: string;
   receiptTime: string | null;
   supplierName: string;
@@ -84,6 +87,7 @@ interface GrnRecord {
   notes: string | null;
   signatories: string;
   items: Array<{
+    productId: string | null;
     materialDescription: string;
     batchNumber: string;
     mfgDate: string | null;
@@ -124,6 +128,7 @@ const blankItem = (): GrnItem => ({
 });
 
 const blankForm = (): GrnForm => ({
+  purchaseOrderId: "",
   receiptDate: today(),
   receiptTime: new Date().toTimeString().slice(0, 5),
   supplierName: "",
@@ -151,6 +156,7 @@ const blankForm = (): GrnForm => ({
 function toForm(g: GrnRecord): GrnForm {
   const sig = parse<Record<string, { name?: string; date?: string }>>(g.signatories, {});
   return {
+    purchaseOrderId: g.purchaseOrderId || "",
     receiptDate: d(g.receiptDate),
     receiptTime: g.receiptTime || "",
     supplierName: g.supplierName,
@@ -176,6 +182,7 @@ function toForm(g: GrnRecord): GrnForm {
     ),
     items: g.items.length
       ? g.items.map((i) => ({
+          productId: i.productId,
           materialDescription: i.materialDescription,
           batchNumber: i.batchNumber,
           mfgDate: d(i.mfgDate),
@@ -190,6 +197,16 @@ function toForm(g: GrnRecord): GrnForm {
         }))
       : [blankItem()],
   };
+}
+
+interface OpenPo {
+  id: string;
+  poNumber: string;
+  orderDate: string;
+  status: string;
+  supplier: { name: string; address: string | null; city: string | null; state: string | null };
+  items: { id: string; productId: string | null; description: string; quantity: number; unit: string }[];
+  grnMatch: { lines: { itemId: string; balance: number }[] };
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -211,6 +228,13 @@ export default function GrnPage() {
   }, []);
   const [qcFilter, setQcFilter] = useState("");
   const [products, setProducts] = useState<string[]>([]);
+  const [pos, setPos] = useState<OpenPo[]>([]);
+  useEffect(() => {
+    fetch("/api/purchasing")
+      .then((r) => r.json())
+      .then((j) => j.success && setPos(j.purchaseOrders))
+      .catch(() => {});
+  }, []);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -251,6 +275,7 @@ export default function GrnPage() {
       const items = f.items.map((it, i) => {
         if (i !== idx) return it;
         const next = { ...it, [key]: value };
+        if (key === "materialDescription") next.productId = null; // re-matched to the product master by name on save
         // Auto-fill accepted = received - rejected while the user hasn't typed an accepted qty
         if ((key === "receivedQuantity" || key === "rejectedQuantity") && (it.acceptedQuantity === "" || Number(it.acceptedQuantity) === Number(it.receivedQuantity || 0) - Number(it.rejectedQuantity || 0))) {
           const acc = Number(next.receivedQuantity || 0) - Number(next.rejectedQuantity || 0);
@@ -486,6 +511,42 @@ export default function GrnPage() {
 
           <SectionTitle>1. Supplier &amp; Document Details</SectionTitle>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2">
+              <label className="text-xs font-semibold text-slate-700">Against Purchase Order (links this GRN to the PO for quantity / amount matching)</label>
+              <select
+                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                value={form.purchaseOrderId}
+                onChange={(e) => {
+                  const po = pos.find((p) => p.id === e.target.value);
+                  if (!po) return set("purchaseOrderId", "");
+                  setForm((f) => {
+                    const blankLines = f.items.every((i) => !i.materialDescription.trim());
+                    const bal = new Map(po.grnMatch.lines.map((l) => [l.itemId, l.balance]));
+                    return {
+                      ...f,
+                      purchaseOrderId: po.id,
+                      supplierName: po.supplier.name,
+                      supplierAddress: [po.supplier.address, po.supplier.city, po.supplier.state].filter(Boolean).join(", "),
+                      poNumberDate: `${po.poNumber} / ${new Date(po.orderDate).toLocaleDateString("en-GB").replace(/\//g, "-")}`,
+                      items: blankLines
+                        ? po.items
+                            .filter((it) => (bal.get(it.id) ?? it.quantity) > 0)
+                            .map((it) => ({ ...blankItem(), productId: it.productId, materialDescription: it.description, unit: it.unit, qtyAsPerInvoice: String(bal.get(it.id) ?? it.quantity) }))
+                        : f.items,
+                    };
+                  });
+                }}
+              >
+                <option value="">— Not linked to a PO —</option>
+                {pos
+                  .filter((p) => p.id === form.purchaseOrderId || ["ISSUED", "PARTIALLY_RECEIVED"].includes(p.status))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.poNumber} — {p.supplier.name} ({p.status.replace(/_/g, " ").toLowerCase()})
+                    </option>
+                  ))}
+              </select>
+            </div>
             <Input label="Supplier Name *" value={form.supplierName} onChange={(e) => set("supplierName", e.target.value)} required />
             <Input label="Supplier Address" value={form.supplierAddress} onChange={(e) => set("supplierAddress", e.target.value)} />
             <Input label="PO No. / Date" placeholder="e.g. PO/4512 / 10-11-2026" value={form.poNumberDate} onChange={(e) => set("poNumberDate", e.target.value)} />

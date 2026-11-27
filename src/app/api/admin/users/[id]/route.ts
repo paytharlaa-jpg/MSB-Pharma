@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
+import { EMPLOYEE_SELECT, pickEmployeeProfile, validateEmployeeProfile } from "@/lib/employee-profile";
 
 export async function PUT(
   request: Request,
@@ -20,6 +21,10 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
     const { name, email, role, designation, allowedModules, isActive } = body;
+
+    const profile = pickEmployeeProfile(body, true);
+    const profileError = validateEmployeeProfile(profile);
+    if (profileError) return NextResponse.json({ error: profileError }, { status: 400 });
 
     const existing = await prisma.user.findUnique({ where: { id } });
     if (!existing) {
@@ -52,16 +57,9 @@ export async function PUT(
         designation: designation !== undefined ? (designation?.trim() || null) : existing.designation,
         allowedModules: allowedModulesStr,
         isActive: isActive !== undefined ? Boolean(isActive) : existing.isActive,
+        ...profile,
       },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        designation: true,
-        allowedModules: true,
-        isActive: true,
-      },
+      select: EMPLOYEE_SELECT,
     });
 
     await createAuditLog({

@@ -97,4 +97,22 @@ export async function requireAdmin(request?: Request): Promise<SessionUser | nul
   return user;
 }
 
+/**
+ * Module-level guard for API routes: the user must be allowed to open `moduleKey`
+ * (role defaults or the admin's per-person screen list). Pass { write: true } for
+ * create / update / delete; view-only staff ("Other") are refused.
+ */
+export async function requireModule(
+  request: Request | undefined,
+  moduleKey: string,
+  opts: { write?: boolean } = {}
+): Promise<SessionUser | null> {
+  const user = await getSessionUser(request);
+  if (!user) return null;
+  const { canUserAccessModule, canUserWrite } = await import("./permissions");
+  if (!canUserAccessModule(user, moduleKey)) return null;
+  if (opts.write && !canUserWrite(user)) return null;
+  return user;
+}
+
 export { COOKIE_NAME };

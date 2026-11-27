@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
 
 export async function POST(
@@ -8,7 +8,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await requireAdmin(request);
+    const user = await requireModule(request, "enquiries", { write: true });
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

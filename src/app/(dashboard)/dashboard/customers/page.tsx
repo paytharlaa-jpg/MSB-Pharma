@@ -24,6 +24,8 @@ import { Textarea } from "@/components/ui/Textarea";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { PartyTools, PartyExtraFields } from "@/components/dashboard/PartyTools";
+import { useCurrentUser } from "@/components/dashboard/useCurrentUser";
 
 interface Customer {
   id: string;
@@ -35,6 +37,10 @@ interface Customer {
   gstin: string | null;
   pan: string | null;
   notes: string | null;
+  city: string | null;
+  state: string | null;
+  country: string;
+  salesPerson: string | null;
   isBlocked: boolean;
   blockReason: string | null;
   createdAt: string;
@@ -46,6 +52,7 @@ interface Customer {
 }
 
 export default function CustomersPage() {
+  const { canEdit, isSuperAdmin } = useCurrentUser();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -69,6 +76,10 @@ export default function CustomersPage() {
     gstin: "",
     pan: "",
     notes: "",
+    city: "",
+    state: "",
+    country: "India",
+    salesPerson: "",
   });
 
   const [submitting, setSubmitting] = useState(false);
@@ -105,6 +116,10 @@ export default function CustomersPage() {
       gstin: "",
       pan: "",
       notes: "",
+      city: "",
+      state: "",
+      country: "India",
+      salesPerson: "",
     });
     setErrorMsg(null);
     setModalOpen(true);
@@ -121,6 +136,10 @@ export default function CustomersPage() {
       gstin: c.gstin || "",
       pan: c.pan || "",
       notes: c.notes || "",
+      city: c.city || "",
+      state: c.state || "",
+      country: c.country || "India",
+      salesPerson: c.salesPerson || "",
     });
     setErrorMsg(null);
     setModalOpen(true);
@@ -239,6 +258,7 @@ export default function CustomersPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </Button>
+          <PartyTools kind="customer" onChanged={fetchCustomers} canEdit={canEdit} isSuperAdmin={isSuperAdmin} />
           <Button variant="primary" size="sm" onClick={openCreateModal}>
             <Plus className="w-3.5 h-3.5" />
             <span>Add New Customer</span>
@@ -310,6 +330,12 @@ export default function CustomersPage() {
                   >
                     <td className="py-3 px-4">
                       <div className="font-semibold text-slate-900">{c.name}</div>
+                      {(c.city || c.state || (c.country && c.country !== "India")) && (
+                        <div className="text-[11px] font-medium text-[#1b4db3]">
+                          {[c.city, c.state, c.country].filter(Boolean).join(", ")}
+                          {c.salesPerson ? ` · Sales: ${c.salesPerson}` : ""}
+                        </div>
+                      )}
                       {c.address && (
                         <div className="text-[11px] text-slate-400 truncate max-w-xs">{c.address}</div>
                       )}
@@ -465,6 +491,12 @@ export default function CustomersPage() {
             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
             rows={2}
             placeholder="Plot / Street, Industrial Area, City, State, PIN"
+          />
+
+          <PartyExtraFields
+            kind="customer"
+            value={formData}
+            onChange={(patch) => setFormData({ ...formData, ...patch })}
           />
 
           <Textarea

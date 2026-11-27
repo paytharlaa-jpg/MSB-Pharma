@@ -22,6 +22,7 @@ import {
   ArrowRight,
   RefreshCw,
 } from "lucide-react";
+import { ProductPicker, PickerProduct } from "@/components/ProductPicker";
 import { getWhatsAppClickToChatUrl } from "@/lib/whatsapp-service";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -62,11 +63,12 @@ const BUSINESS_TYPES = [
 ];
 
 const DEFAULT_CATEGORIES = [
-  { id: "apis", name: "Active Pharmaceutical Ingredients (APIs)" },
-  { id: "excipients", name: "Pharmaceutical Excipients" },
-  { id: "intermediates", name: "Raw Materials & Intermediates" },
-  { id: "solvents", name: "Chemicals & Solvents" },
-  { id: "impurities", name: "Impurity Reference Standards" },
+  { id: "apis", name: "APIs" },
+  { id: "intermediates", name: "Intermediates" },
+  { id: "excipients", name: "Excipients" },
+  { id: "impurities", name: "Impurities" },
+  { id: "specialty-chemicals", name: "Specialty Chemicals" },
+  { id: "pellets", name: "Pellets" },
 ];
 
 export function PublicEnquiryForm({
@@ -104,7 +106,15 @@ export function PublicEnquiryForm({
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [productError, setProductError] = useState<string | null>(null);
-  const productInputRef = React.useRef<HTMLInputElement>(null);
+  const productInputRef = React.useRef<HTMLDivElement>(null);
+  // Active products the admin has approved for the website (Product Master)
+  const [catalogue, setCatalogue] = useState<PickerProduct[]>([]);
+  useEffect(() => {
+    fetch("/api/products?public=true")
+      .then((r) => r.json())
+      .then((j) => j.success && setCatalogue(j.products))
+      .catch(() => {});
+  }, []);
 
   // Sync defaultProduct when prop changes
   useEffect(() => {
@@ -153,8 +163,8 @@ export function PublicEnquiryForm({
     e.preventDefault();
     setErrorMsg(null);
     if (form.productOfInterest.trim().length < 2) {
-      setProductError("Please enter the API name, CAS number or intermediate you need.");
-      productInputRef.current?.focus();
+      setProductError("Please select the product you need (or choose Other and type it).");
+      productInputRef.current?.querySelector<HTMLElement>("select, input")?.focus();
       return;
     }
     setProductError(null);
@@ -465,7 +475,11 @@ export function PublicEnquiryForm({
           </label>
           <select
             value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value })}
+            onChange={(e) => {
+              const cat = e.target.value;
+              const keep = catalogue.some((p) => p.name === form.productOfInterest && (!cat || p.category?.name === cat));
+              setForm({ ...form, category: cat, productOfInterest: keep ? form.productOfInterest : "" });
+            }}
             required
             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-[#1b4db3] focus:ring-4 focus:ring-[#1b4db3]/10 transition-colors font-medium"
           >
@@ -486,25 +500,21 @@ export function PublicEnquiryForm({
           <label className="text-sm font-bold text-[#143e94] block mb-1.5">
             Product of Interest (API / CAS / Intermediates) <span className="text-[#1b4db3]">*</span>
           </label>
-          <div className="relative">
-            <FlaskConical className="w-4 h-4 text-[#1b4db3] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              ref={productInputRef}
+          <div ref={productInputRef}>
+            <ProductPicker
               id="enquiry-product"
-              type="text"
-              required
-              minLength={2}
-              aria-invalid={!!productError}
-              aria-describedby={productError ? "enquiry-product-error" : undefined}
+              products={catalogue}
+              category={form.category}
               value={form.productOfInterest}
-              onChange={(e) => {
-                setForm({ ...form, productOfInterest: e.target.value });
-                if (productError && e.target.value.trim().length >= 2) setProductError(null);
+              onChange={(name, prod) => {
+                setForm((f) => ({ ...f, productOfInterest: name, category: prod?.category?.name && !f.category ? prod.category.name : f.category }));
+                if (productError && name.trim().length >= 2) setProductError(null);
               }}
-              placeholder="e.g. Atorvastatin Calcium or CAS 344423-98-9"
-              className={`w-full rounded-xl border bg-white pl-10 pr-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-4 transition-colors ${
+              required
+              selectClassName={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-4 transition-colors ${
                 productError ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/10" : "border-slate-300 focus:border-[#1b4db3] focus:ring-[#1b4db3]/10"
               }`}
+              inputClassName="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#1b4db3] focus:ring-4 focus:ring-[#1b4db3]/10"
             />
           </div>
           {productError && (

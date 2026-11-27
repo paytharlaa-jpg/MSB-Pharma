@@ -21,6 +21,8 @@ import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
+import { ProductMasterTools } from "@/components/dashboard/ProductMasterTools";
+import { useCurrentUser } from "@/components/dashboard/useCurrentUser";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 interface Product {
@@ -31,6 +33,8 @@ interface Product {
   category: { id: string; name: string; slug: string };
   grade: string | null;
   therapeuticCategory: string | null;
+  subCategory: string | null;
+  strength: string | null;
   casNumber: string | null;
   ihDmf: string | null;
   description: string | null;
@@ -59,9 +63,11 @@ interface Category {
   id: string;
   name: string;
   slug: string;
+  _count?: { products: number };
 }
 
 export default function ProductsPage() {
+  const { isSuperAdmin, canEdit } = useCurrentUser();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,10 +86,12 @@ export default function ProductsPage() {
     sku: "",
     name: "",
     categoryId: "",
-    grade: "IP/BP/USP",
+    grade: "",
     therapeuticCategory: "",
+    subCategory: "",
+    strength: "",
     casNumber: "",
-    ihDmf: "DMF Available",
+    ihDmf: "",
     description: "",
     unitOfMeasurement: "KG",
     minimumStock: 25,
@@ -121,10 +129,12 @@ export default function ProductsPage() {
       sku: "",
       name: "",
       categoryId: categories[0]?.id || "",
-      grade: "IP/BP/USP",
+      grade: "",
       therapeuticCategory: "",
+      subCategory: "",
+      strength: "",
       casNumber: "",
-      ihDmf: "DMF Available",
+      ihDmf: "",
       description: "",
       unitOfMeasurement: "KG",
       minimumStock: 25,
@@ -141,10 +151,12 @@ export default function ProductsPage() {
       sku: p.sku,
       name: p.name,
       categoryId: p.categoryId,
-      grade: p.grade || "IP/BP/USP",
+      grade: p.grade || "",
       therapeuticCategory: p.therapeuticCategory || "",
+      subCategory: p.subCategory || "",
+      strength: p.strength || "",
       casNumber: p.casNumber || "",
-      ihDmf: p.ihDmf || "DMF Available",
+      ihDmf: p.ihDmf || "",
       description: p.description || "",
       unitOfMeasurement: p.unitOfMeasurement || "KG",
       minimumStock: p.minimumStock || 0,
@@ -256,10 +268,13 @@ export default function ProductsPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </Button>
-          <Button variant="primary" size="sm" onClick={openCreateModal}>
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add New Product</span>
-          </Button>
+          <ProductMasterTools onChanged={fetchProducts} isSuperAdmin={isSuperAdmin} canEdit={canEdit} />
+          {canEdit && (
+            <Button variant="primary" size="sm" onClick={openCreateModal}>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add New Product</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -319,7 +334,7 @@ export default function ProductsPage() {
             <option value="ALL">All Categories ({products.length})</option>
             {categories.map((c) => (
               <option key={c.id} value={c.slug}>
-                {c.name}
+                {c.name} ({c._count?.products ?? products.filter((p) => p.categoryId === c.id).length})
               </option>
             ))}
           </select>
@@ -479,10 +494,24 @@ export default function ProductsPage() {
             />
 
             <Input
-              label="Therapeutic Category"
+              label="Therapeutic Category / API End Use"
               value={formData.therapeuticCategory}
               onChange={(e) => setFormData({ ...formData, therapeuticCategory: e.target.value })}
-              placeholder="e.g. Analgesic / Antipyretic"
+              placeholder="e.g. Cardiovascular / Olmesartan"
+            />
+
+            <Input
+              label="Sub-Category / Group"
+              value={formData.subCategory}
+              onChange={(e) => setFormData({ ...formData, subCategory: e.target.value })}
+              placeholder="e.g. Antioxidants / Vitamin D3 Impurities"
+            />
+
+            <Input
+              label="Strength (Pellets)"
+              value={formData.strength}
+              onChange={(e) => setFormData({ ...formData, strength: e.target.value })}
+              placeholder="e.g. 7.5%, 8.5%"
             />
 
             <Input

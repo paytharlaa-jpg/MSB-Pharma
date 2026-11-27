@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
+import { postInvoiceStock } from "@/lib/doc-stock";
+import { reverseStock } from "@/lib/stock";
 import { parseInvoiceInput, paymentStatusFor, InvoiceInput } from "@/lib/invoice-input";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function PUT(request: Request, { params }: Ctx) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "invoices", { write: true });
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
@@ -26,11 +28,13 @@ export async function PUT(request: Request, { params }: Ctx) {
 
     const invoice = await prisma.$transaction(async (tx) => {
       await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
-      return tx.invoice.update({
+      const updated = await tx.invoice.update({
         where: { id },
         data: { ...data, ...paymentStatusFor(data.grandTotal, existing.paidAmount), items: { create: items } },
         include: { items: true, payments: true },
       });
+      await postInvoiceStock(tx, id, user.id);
+      return updated;
     });
 
     await createAuditLog({
@@ -49,7 +53,7 @@ export async function PUT(request: Request, { params }: Ctx) {
 }
 
 export async function DELETE(request: Request, { params }: Ctx) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "invoices", { write: true });
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
@@ -57,6 +61,8 @@ export async function DELETE(request: Request, { params }: Ctx) {
     const inv = await prisma.$transaction(async (tx) => {
       // Detach legacy delivery challans (module removed) so the delete isn't blocked
       await tx.deliveryChallan.updateMany({ where: { invoiceId: id }, data: { invoiceId: null } });
+      await tx.salesReturn.updateMany({ where: { invoiceId: id }, data: { invoiceId: null } });
+      await reverseStock(tx, "INVOICE", id);
       return tx.invoice.delete({ where: { id } });
     });
     await createAuditLog({

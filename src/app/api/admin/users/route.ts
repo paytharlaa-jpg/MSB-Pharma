@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionUser, hashPassword } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
+import { EMPLOYEE_SELECT, pickEmployeeProfile, validateEmployeeProfile } from "@/lib/employee-profile";
 
 export async function GET(request: Request) {
   try {
@@ -17,15 +18,7 @@ export async function GET(request: Request) {
 
     const users = await prisma.user.findMany({
       select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        designation: true,
-        allowedModules: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
+        ...EMPLOYEE_SELECT,
         _count: {
           select: {
             quotations: true,
@@ -67,6 +60,10 @@ export async function POST(request: Request) {
       );
     }
 
+    const profile = pickEmployeeProfile(body);
+    const profileError = validateEmployeeProfile(profile);
+    if (profileError) return NextResponse.json({ error: profileError }, { status: 400 });
+
     const emailNormalized = email.toLowerCase().trim();
 
     const existing = await prisma.user.findUnique({
@@ -95,17 +92,9 @@ export async function POST(request: Request) {
         designation: designation?.trim() || null,
         allowedModules: allowedModulesStr,
         isActive: true,
+        ...profile,
       },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        designation: true,
-        allowedModules: true,
-        isActive: true,
-        createdAt: true,
-      },
+      select: EMPLOYEE_SELECT,
     });
 
     await createAuditLog({

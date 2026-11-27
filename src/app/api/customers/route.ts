@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
 
 export async function GET(request: Request) {
+  const authUser = await requireModule(request, "customers");
+  if (!authUser) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
@@ -37,13 +39,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await getSessionUser(request);
+    const user = await requireModule(request, "customers", { write: true });
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await request.json();
-    const { name, contactPerson, email, phone, address, gstin, pan, notes } = body;
+    const { name, contactPerson, email, phone, address, gstin, pan, notes, city, state, country, salesPerson } = body;
 
     if (!name || !name.trim()) {
       return NextResponse.json({ error: "Customer/Company name is required" }, { status: 400 });
@@ -59,6 +61,10 @@ export async function POST(request: Request) {
         gstin: gstin?.trim() || null,
         pan: pan?.trim() || null,
         notes: notes?.trim() || null,
+        city: city?.trim() || null,
+        state: state?.trim() || null,
+        country: country?.trim() || "India",
+        salesPerson: salesPerson?.trim() || null,
       },
     });
 

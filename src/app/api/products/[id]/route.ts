@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
 
 export async function GET(
@@ -46,7 +46,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getSessionUser(request);
+    const user = await requireModule(request, "products", { write: true });
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -59,6 +59,8 @@ export async function PUT(
       categoryId,
       grade,
       therapeuticCategory,
+      subCategory,
+      strength,
       casNumber,
       ihDmf,
       description,
@@ -88,6 +90,8 @@ export async function PUT(
         name: name !== undefined ? name.trim() : existing.name,
         categoryId: categoryId || existing.categoryId,
         grade: grade !== undefined ? (grade?.trim() || null) : existing.grade,
+        subCategory: subCategory !== undefined ? (subCategory?.trim() || null) : existing.subCategory,
+        strength: strength !== undefined ? (strength?.trim() || null) : existing.strength,
         therapeuticCategory:
           therapeuticCategory !== undefined
             ? (therapeuticCategory?.trim() || null)
@@ -125,7 +129,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getSessionUser(request);
+    const user = await requireModule(request, "products", { write: true });
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

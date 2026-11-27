@@ -25,7 +25,8 @@ export async function GET(request: Request) {
 
     const stockSummary = products.map((prod) => {
       const totalStock = prod.batches.reduce((sum, b) => sum + (b.currentQuantity || 0), 0);
-      const isLowStock = totalStock <= prod.minimumStock;
+      // Only products with a minimum stock set can be "low" (otherwise every unstocked product alerts)
+      const isLowStock = prod.minimumStock > 0 && totalStock <= prod.minimumStock;
       const isOutOfStock = totalStock === 0;
 
       return {

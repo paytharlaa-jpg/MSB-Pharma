@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
 import { invoiceSearchWhere } from "@/lib/invoice-input";
 import { buildSalesRegister, RegisterLine } from "@/lib/sales-register";
 
 /** GET /api/reports/sales-register?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD&search=... → .xlsx */
 export async function GET(request: Request) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "reports");
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {

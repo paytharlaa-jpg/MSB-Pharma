@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
 import { createAuditLog } from "@/lib/audit";
+import { postGrnStock, poSupplierId } from "@/lib/doc-stock";
+import { reverseStock } from "@/lib/stock";
+import { syncPoReceiptStatus } from "@/lib/po-data";
 import { parseGrnInput, GrnInput } from "@/lib/grn-input";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Ctx) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "grn");
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
   const grn = await prisma.goodsReceiptNote.findUnique({ where: { id }, include: { items: true } });
@@ -16,7 +19,7 @@ export async function GET(request: Request, { params }: Ctx) {
 }
 
 export async function PUT(request: Request, { params }: Ctx) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "grn", { write: true });
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
@@ -24,14 +27,19 @@ export async function PUT(request: Request, { params }: Ctx) {
     const { errors, data, items } = parseGrnInput((await request.json()) as GrnInput);
     if (errors.length) return NextResponse.json({ error: errors.join(". ") }, { status: 400 });
 
+    const before = await prisma.goodsReceiptNote.findUnique({ where: { id }, select: { purchaseOrderId: true } });
+    if (!before) return NextResponse.json({ error: "GRN not found" }, { status: 404 });
     const grn = await prisma.$transaction(async (tx) => {
       await tx.gRNItem.deleteMany({ where: { grnId: id } });
-      return tx.goodsReceiptNote.update({
+      const updated = await tx.goodsReceiptNote.update({
         where: { id },
-        data: { ...data, items: { create: items } },
+        data: { ...data, supplierId: await poSupplierId(tx, data.purchaseOrderId), items: { create: items } },
         include: { items: true },
       });
+      await postGrnStock(tx, id, user.id);
+      return updated;
     });
+    for (const po of new Set([before.purchaseOrderId, data.purchaseOrderId])) if (po) await syncPoReceiptStatus(po);
 
     await createAuditLog({
       entityType: "GRN",
@@ -49,11 +57,15 @@ export async function PUT(request: Request, { params }: Ctx) {
 }
 
 export async function DELETE(request: Request, { params }: Ctx) {
-  const user = await requireAdmin(request);
+  const user = await requireModule(request, "grn", { write: true });
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const { id } = await params;
-    const grn = await prisma.goodsReceiptNote.delete({ where: { id } });
+    const grn = await prisma.$transaction(async (tx) => {
+      await reverseStock(tx, "GRN", id);
+      return tx.goodsReceiptNote.delete({ where: { id } });
+    });
+    if (grn.purchaseOrderId) await syncPoReceiptStatus(grn.purchaseOrderId);
     await createAuditLog({
       entityType: "GRN",
       entityId: id,

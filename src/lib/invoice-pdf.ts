@@ -337,7 +337,15 @@ export function generateInvoicePdf(inv: InvoicePdfData, profile: InvoiceProfile)
   y = ty;
 
   // ---- Terms & conditions ----
-  const termsText = (inv.terms && inv.terms.trim()) || profile.defaultTerms || DEFAULT_INVOICE_TERMS;
+  // The full standard terms always print. Terms typed on the invoice are added after them,
+  // unless they are a complete replacement set (3+ lines or a declaration of their own).
+  const standard = (profile.defaultTerms || DEFAULT_INVOICE_TERMS).trim();
+  const extra = (inv.terms || "").trim();
+  const extraLines = extra.split(/\r?\n/).filter((l) => l.trim());
+  const fullSet = extraLines.length >= 3 || /^declaration:/im.test(extra);
+  const nextNo = (standard.match(/^\s*(\d+)\./gm) || []).length + 1;
+  const numbered = extraLines.map((l, i) => (/^\d+\./.test(l.trim()) ? l.trim() : `${nextNo + i}. ${l.trim()}`));
+  const termsText = !extra || standard.includes(extra) ? standard : fullSet ? extra : [standard, ...numbered].join("\n");
   doc.setFontSize(7.4);
   const termLines: { s: string; bold: string }[] = [];
   for (const raw of termsText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {

@@ -3,16 +3,17 @@
 import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
-import { ArrowRight, ArrowUpRight, Atom, Pill, Beaker, ScanSearch, Truck, FileCheck2, Check, Layers, Package } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Atom, Pill, Beaker, ScanSearch, Truck, FileCheck2, Check, Layers, Package, CircleDot } from "lucide-react";
 import { CREDENTIALS } from "./CredentialIcons";
 
 // Icon + one-line description per category slug (counts come live from the product catalogue)
 const CATEGORY_META: Record<string, { icon: React.ElementType; sub: string; short?: string }> = {
   apis: { icon: Pill, sub: "Human & veterinary APIs", short: "Pharmaceutical APIs" },
-  "intermediates-raw-materials": { icon: Atom, sub: "Building blocks for API synthesis", short: "Raw Materials & Intermediates" },
-  excipients: { icon: Layers, sub: "Formulation-grade excipients" },
-  "chemicals-solvents": { icon: Beaker, sub: "Pharma, lab & industrial grades" },
-  "impurity-standards": { icon: ScanSearch, sub: "Method development & QC" },
+  intermediates: { icon: Atom, sub: "Building blocks for API synthesis" },
+  excipients: { icon: Layers, sub: "Antioxidants & formulation aids" },
+  impurities: { icon: ScanSearch, sub: "Reference standards for QC" },
+  "specialty-chemicals": { icon: Beaker, sub: "Fine, lab & industrial chemicals" },
+  pellets: { icon: CircleDot, sub: "Drug-loaded pellets" },
 };
 
 export interface HeroCategory {

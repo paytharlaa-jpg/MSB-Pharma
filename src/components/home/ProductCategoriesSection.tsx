@@ -51,6 +51,21 @@ export function ProductCategoriesSection({ categories = [] }: ProductCategoriesP
       icon: Boxes,
       tag: "Synthesis Intermediates",
     },
+    intermediates: {
+      image: "/images/category-raw-materials.webp",
+      icon: Boxes,
+      tag: "Synthesis Intermediates",
+    },
+    "specialty-chemicals": {
+      image: "/images/category-chemicals.webp",
+      icon: Truck,
+      tag: "Fine & Industrial Grades",
+    },
+    pellets: {
+      image: "/images/category-bulk-drugs.webp",
+      icon: Sparkles,
+      tag: "Standard Strengths",
+    },
     excipients: {
       image: "/images/category-excipients.webp",
       icon: Award,

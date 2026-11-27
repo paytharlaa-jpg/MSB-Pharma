@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Search, ArrowRight, Pill, Atom, Layers, Beaker, ScanSearch, Package, X, MessageSquareText } from "lucide-react";
+import { Search, ArrowRight, Pill, Atom, Layers, Beaker, ScanSearch, Package, X, MessageSquareText, CircleDot } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { PublicEnquiryForm } from "@/components/public-site/PublicEnquiryForm";
 import { PageHero } from "@/components/public-site/PageHero";
@@ -29,10 +29,11 @@ interface Category {
 
 const CATEGORY_ICON: Record<string, React.ElementType> = {
   apis: Pill,
-  "intermediates-raw-materials": Atom,
+  intermediates: Atom,
   excipients: Layers,
-  "chemicals-solvents": Beaker,
-  "impurity-standards": ScanSearch,
+  impurities: ScanSearch,
+  "specialty-chemicals": Beaker,
+  pellets: CircleDot,
 };
 
 function ProductsContent() {

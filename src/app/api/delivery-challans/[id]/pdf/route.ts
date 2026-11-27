@@ -46,8 +46,8 @@ export async function GET(
       dispatchDetails: challan.dispatchDetails,
       notes: challan.notes,
       items: challan.items.map((it) => ({
-        productName: it.product.name,
-        sku: it.product.sku,
+        productName: it.product?.name || it.description || "",
+        sku: it.product?.sku || "",
         batchNumber: it.batch?.batchNumber || null,
         quantity: it.quantity,
         unit: it.unit,

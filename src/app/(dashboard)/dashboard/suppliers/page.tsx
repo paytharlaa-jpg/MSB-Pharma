@@ -24,6 +24,8 @@ import { Textarea } from "@/components/ui/Textarea";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { PartyTools, PartyExtraFields } from "@/components/dashboard/PartyTools";
+import { useCurrentUser } from "@/components/dashboard/useCurrentUser";
 
 interface Supplier {
   id: string;
@@ -35,6 +37,10 @@ interface Supplier {
   gstin: string | null;
   pan: string | null;
   notes: string | null;
+  city: string | null;
+  state: string | null;
+  country: string;
+  drugLicenceNo: string | null;
   isBlocked: boolean;
   blockReason: string | null;
   createdAt: string;
@@ -46,6 +52,7 @@ interface Supplier {
 }
 
 export default function SuppliersPage() {
+  const { canEdit, isSuperAdmin } = useCurrentUser();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -69,6 +76,10 @@ export default function SuppliersPage() {
     gstin: "",
     pan: "",
     notes: "",
+    city: "",
+    state: "",
+    country: "India",
+    drugLicenceNo: "",
   });
 
   const [submitting, setSubmitting] = useState(false);
@@ -105,6 +116,10 @@ export default function SuppliersPage() {
       gstin: "",
       pan: "",
       notes: "",
+      city: "",
+      state: "",
+      country: "India",
+      drugLicenceNo: "",
     });
     setErrorMsg(null);
     setModalOpen(true);
@@ -121,6 +136,10 @@ export default function SuppliersPage() {
       gstin: s.gstin || "",
       pan: s.pan || "",
       notes: s.notes || "",
+      city: s.city || "",
+      state: s.state || "",
+      country: s.country || "India",
+      drugLicenceNo: s.drugLicenceNo || "",
     });
     setErrorMsg(null);
     setModalOpen(true);
@@ -239,6 +258,7 @@ export default function SuppliersPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </Button>
+          <PartyTools kind="supplier" onChanged={fetchSuppliers} canEdit={canEdit} isSuperAdmin={isSuperAdmin} />
           <Button variant="primary" size="sm" onClick={openCreateModal}>
             <Plus className="w-3.5 h-3.5" />
             <span>Add New Supplier</span>
@@ -310,6 +330,11 @@ export default function SuppliersPage() {
                   >
                     <td className="py-3 px-4">
                       <div className="font-semibold text-slate-900">{s.name}</div>
+                      {(s.city || s.state || (s.country && s.country !== "India")) && (
+                        <div className="text-[11px] font-medium text-[#1b4db3]">
+                          {[s.city, s.state, s.country].filter(Boolean).join(", ")}
+                        </div>
+                      )}
                       {s.address && (
                         <div className="text-[11px] text-slate-400 truncate max-w-xs">{s.address}</div>
                       )}
@@ -465,6 +490,12 @@ export default function SuppliersPage() {
             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
             rows={2}
             placeholder="Plant / Warehouse, Industrial Estate, City, State, PIN"
+          />
+
+          <PartyExtraFields
+            kind="supplier"
+            value={formData}
+            onChange={(patch) => setFormData({ ...formData, ...patch })}
           />
 
           <Textarea

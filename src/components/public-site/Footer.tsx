@@ -52,23 +52,28 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/products?category=intermediates-raw-materials" className="hover:text-[#1b4db3] transition-colors">
-                  Pharma Raw Materials & Intermediates
+                <Link href="/products?category=intermediates" className="hover:text-[#1b4db3] transition-colors">
+                  Intermediates
                 </Link>
               </li>
               <li>
                 <Link href="/products?category=excipients" className="hover:text-[#1b4db3] transition-colors">
-                  Pharmaceutical Excipients
+                  Excipients
                 </Link>
               </li>
               <li>
-                <Link href="/products?category=chemicals-solvents" className="hover:text-[#1b4db3] transition-colors">
-                  Industrial Chemicals & Solvents
+                <Link href="/products?category=impurities" className="hover:text-[#1b4db3] transition-colors">
+                  Impurities
                 </Link>
               </li>
               <li>
-                <Link href="/products?category=impurity-standards" className="hover:text-[#1b4db3] transition-colors">
-                  Certified Impurity Standards
+                <Link href="/products?category=specialty-chemicals" className="hover:text-[#1b4db3] transition-colors">
+                  Specialty Chemicals
+                </Link>
+              </li>
+              <li>
+                <Link href="/products?category=pellets" className="hover:text-[#1b4db3] transition-colors">
+                  Pellets
                 </Link>
               </li>
             </ul>
