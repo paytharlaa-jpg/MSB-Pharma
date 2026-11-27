@@ -38,3 +38,9 @@ Thumbs.db
 
 # raw AI images waiting to be processed by scripts/process-images.mjs
 incoming-images/
+
+# Real secrets live only on this computer and in Vercel settings
+.env
+backups/
+# Old SQLite files (replaced by Neon PostgreSQL)
+*.db

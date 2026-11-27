@@ -32,7 +32,7 @@ export async function GET(request: Request) {
   }
   const q = sp.get("q")?.trim();
   const salesReturns = await prisma.salesReturn.findMany({
-    where: q ? { OR: [{ returnNumber: { contains: q } }, { customerName: { contains: q } }, { originalInvoiceRef: { contains: q } }] } : {},
+    where: q ? { OR: [{ returnNumber: { contains: q, mode: "insensitive" } }, { customerName: { contains: q, mode: "insensitive" } }, { originalInvoiceRef: { contains: q, mode: "insensitive" } }] } : {},
     orderBy: { createdAt: "desc" },
     include: RETURN_INCLUDE,
   });

@@ -13,11 +13,11 @@ export async function GET(request: Request) {
     const where: any = {};
     if (search.trim()) {
       where.OR = [
-        { name: { contains: search.trim() } },
-        { contactPerson: { contains: search.trim() } },
-        { email: { contains: search.trim() } },
-        { phone: { contains: search.trim() } },
-        { gstin: { contains: search.trim() } },
+        { name: { contains: search.trim(), mode: "insensitive" } },
+        { contactPerson: { contains: search.trim(), mode: "insensitive" } },
+        { email: { contains: search.trim(), mode: "insensitive" } },
+        { phone: { contains: search.trim(), mode: "insensitive" } },
+        { gstin: { contains: search.trim(), mode: "insensitive" } },
       ];
     }
 

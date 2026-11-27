@@ -66,13 +66,13 @@ export async function GET(request: Request) {
             ...(q
               ? {
                   OR: [
-                    { enquiryNumber: { contains: q } },
-                    { contactName: { contains: q } },
-                    { companyName: { contains: q } },
-                    { email: { contains: q } },
-                    { phone: { contains: q } },
-                    { productOfInterest: { contains: q } },
-                    { assignedToName: { contains: q } },
+                    { enquiryNumber: { contains: q, mode: "insensitive" } },
+                    { contactName: { contains: q, mode: "insensitive" } },
+                    { companyName: { contains: q, mode: "insensitive" } },
+                    { email: { contains: q, mode: "insensitive" } },
+                    { phone: { contains: q, mode: "insensitive" } },
+                    { productOfInterest: { contains: q, mode: "insensitive" } },
+                    { assignedToName: { contains: q, mode: "insensitive" } },
                     { status: { contains: q.toUpperCase().replace(/\s+/g, "_") } },
                   ],
                 }
@@ -205,9 +205,9 @@ export async function GET(request: Request) {
             ...(q
               ? {
                   OR: [
-                    { referenceNumber: { contains: q } },
-                    { invoice: { invoiceNumber: { contains: q } } },
-                    { invoice: { customerName: { contains: q } } },
+                    { referenceNumber: { contains: q, mode: "insensitive" } },
+                    { invoice: { invoiceNumber: { contains: q, mode: "insensitive" } } },
+                    { invoice: { customerName: { contains: q, mode: "insensitive" } } },
                   ],
                 }
               : {}),

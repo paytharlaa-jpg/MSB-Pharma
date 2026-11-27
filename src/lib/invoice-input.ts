@@ -160,13 +160,13 @@ export function invoiceSearchWhere(q: string): Prisma.InvoiceWhereInput {
   if (!q) return {};
   return {
     OR: [
-      { invoiceNumber: { contains: q } },
-      { customerName: { contains: q } },
-      { customerGstin: { contains: q } },
-      { placeOfSupply: { contains: q } },
-      { items: { some: { description: { contains: q } } } },
-      { items: { some: { hsnCode: { contains: q } } } },
-      { payments: { some: { referenceNumber: { contains: q } } } },
+      { invoiceNumber: { contains: q, mode: "insensitive" } },
+      { customerName: { contains: q, mode: "insensitive" } },
+      { customerGstin: { contains: q, mode: "insensitive" } },
+      { placeOfSupply: { contains: q, mode: "insensitive" } },
+      { items: { some: { description: { contains: q, mode: "insensitive" } } } },
+      { items: { some: { hsnCode: { contains: q, mode: "insensitive" } } } },
+      { payments: { some: { referenceNumber: { contains: q, mode: "insensitive" } } } },
     ],
   };
 }

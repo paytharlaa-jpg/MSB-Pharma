@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const q = new URL(request.url).searchParams.get("q")?.trim();
   const exportInvoices = await prisma.exportInvoice.findMany({
-    where: q ? { OR: [{ invoiceNumber: { contains: q } }, { packingListNumber: { contains: q } }, { consigneeName: { contains: q } }, { buyerOrderRef: { contains: q } }] } : {},
+    where: q ? { OR: [{ invoiceNumber: { contains: q, mode: "insensitive" } }, { packingListNumber: { contains: q, mode: "insensitive" } }, { consigneeName: { contains: q, mode: "insensitive" } }, { buyerOrderRef: { contains: q, mode: "insensitive" } }] } : {},
     orderBy: { createdAt: "desc" },
     include: EXPORT_INCLUDE,
   });

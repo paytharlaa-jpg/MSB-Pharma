@@ -16,12 +16,12 @@ export async function GET(request: Request) {
     prisma.enquiry.findMany({
       where: {
         OR: [
-          { enquiryNumber: { contains: q } },
-          { contactName: { contains: q } },
-          { companyName: { contains: q } },
-          { email: { contains: q } },
-          { phone: { contains: q } },
-          { productOfInterest: { contains: q } },
+          { enquiryNumber: { contains: q, mode: "insensitive" } },
+          { contactName: { contains: q, mode: "insensitive" } },
+          { companyName: { contains: q, mode: "insensitive" } },
+          { email: { contains: q, mode: "insensitive" } },
+          { phone: { contains: q, mode: "insensitive" } },
+          { productOfInterest: { contains: q, mode: "insensitive" } },
         ],
       },
       take: 6,

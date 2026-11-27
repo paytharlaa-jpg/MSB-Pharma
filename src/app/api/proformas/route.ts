@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const status = searchParams.get("status");
   const where: Record<string, unknown> = {};
   if (status && status !== "ALL") where.status = status;
-  if (q) where.OR = [{ proformaNumber: { contains: q } }, { buyerName: { contains: q } }, { enquiryRef: { contains: q } }];
+  if (q) where.OR = [{ proformaNumber: { contains: q, mode: "insensitive" } }, { buyerName: { contains: q, mode: "insensitive" } }, { enquiryRef: { contains: q, mode: "insensitive" } }];
   const proformas = await prisma.proformaInvoice.findMany({ where, orderBy: { createdAt: "desc" }, include: PROFORMA_INCLUDE });
   return NextResponse.json({ success: true, proformas });
 }

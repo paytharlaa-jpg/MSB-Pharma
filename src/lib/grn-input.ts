@@ -123,14 +123,14 @@ export function grnSearchWhere(q: string): Prisma.GoodsReceiptNoteWhereInput {
   if (!q) return {};
   return {
     OR: [
-      { grnNumber: { contains: q } },
-      { supplierName: { contains: q } },
-      { poNumberDate: { contains: q } },
-      { invoiceNumberDate: { contains: q } },
-      { vehicleNumber: { contains: q } },
-      { ewayBillNumber: { contains: q } },
-      { items: { some: { materialDescription: { contains: q } } } },
-      { items: { some: { batchNumber: { contains: q } } } },
+      { grnNumber: { contains: q, mode: "insensitive" } },
+      { supplierName: { contains: q, mode: "insensitive" } },
+      { poNumberDate: { contains: q, mode: "insensitive" } },
+      { invoiceNumberDate: { contains: q, mode: "insensitive" } },
+      { vehicleNumber: { contains: q, mode: "insensitive" } },
+      { ewayBillNumber: { contains: q, mode: "insensitive" } },
+      { items: { some: { materialDescription: { contains: q, mode: "insensitive" } } } },
+      { items: { some: { batchNumber: { contains: q, mode: "insensitive" } } } },
     ],
   };
 }

@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     const q = searchParams.get("q")?.trim();
     const where: Record<string, unknown> = {};
     if (status && status !== "ALL") where.status = status;
-    if (q) where.OR = [{ quotationNumber: { contains: q } }, { customer: { name: { contains: q } } }, { enquiryRef: { contains: q } }];
+    if (q) where.OR = [{ quotationNumber: { contains: q, mode: "insensitive" } }, { customer: { name: { contains: q, mode: "insensitive" } } }, { enquiryRef: { contains: q, mode: "insensitive" } }];
     const quotations = await prisma.quotation.findMany({ where, orderBy: { createdAt: "desc" }, include: QUOTATION_INCLUDE });
     return NextResponse.json({ success: true, quotations });
   } catch (error) {

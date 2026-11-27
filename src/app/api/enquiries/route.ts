@@ -41,13 +41,13 @@ export async function GET(request: Request) {
 
     if (search) {
       where.OR = [
-        { enquiryNumber: { contains: search } },
-        { contactName: { contains: search } },
-        { companyName: { contains: search } },
-        { email: { contains: search } },
-        { phone: { contains: search } },
-        { productOfInterest: { contains: search } },
-        { assignedToName: { contains: search } },
+        { enquiryNumber: { contains: search, mode: "insensitive" } },
+        { contactName: { contains: search, mode: "insensitive" } },
+        { companyName: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { phone: { contains: search, mode: "insensitive" } },
+        { productOfInterest: { contains: search, mode: "insensitive" } },
+        { assignedToName: { contains: search, mode: "insensitive" } },
       ];
     }
 

@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     const q = searchParams.get("q")?.trim();
     const where: Record<string, unknown> = {};
     if (status && status !== "ALL") where.status = status;
-    if (q) where.OR = [{ poNumber: { contains: q } }, { supplier: { name: { contains: q } } }, { supplierQuotationRef: { contains: q } }];
+    if (q) where.OR = [{ poNumber: { contains: q, mode: "insensitive" } }, { supplier: { name: { contains: q, mode: "insensitive" } } }, { supplierQuotationRef: { contains: q, mode: "insensitive" } }];
     const rows = await prisma.purchaseOrder.findMany({ where, orderBy: { createdAt: "desc" }, include: PO_INCLUDE });
     const purchaseOrders = rows.map((po) => ({ ...po, grnMatch: poGrnMatch(po), dueAmount: Math.max(po.totalAmount - po.paidAmount, 0) }));
     return NextResponse.json({ success: true, purchaseOrders });

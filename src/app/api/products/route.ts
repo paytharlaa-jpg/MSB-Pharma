@@ -12,10 +12,10 @@ export async function GET(request: Request) {
     const where: any = {};
     if (search.trim()) {
       where.OR = [
-        { name: { contains: search.trim() } },
-        { sku: { contains: search.trim() } },
-        { casNumber: { contains: search.trim() } },
-        { therapeuticCategory: { contains: search.trim() } },
+        { name: { contains: search.trim(), mode: "insensitive" } },
+        { sku: { contains: search.trim(), mode: "insensitive" } },
+        { casNumber: { contains: search.trim(), mode: "insensitive" } },
+        { therapeuticCategory: { contains: search.trim(), mode: "insensitive" } },
       ];
     }
     if (category.trim()) {
