@@ -18,7 +18,7 @@ const prisma = new PrismaClient();
 async function main() {
   const file = process.argv[2];
   if (!file || !fs.existsSync(file)) throw new Error("Pass the path to the products workbook");
-  const { products, errors } = parseProductWorkbook(fs.readFileSync(file));
+  const { products, errors } = parseProductWorkbook(fs.readFileSync(file), { known: CATEGORY_DEFS.map((c) => c.name) });
   if (errors.length) console.warn("Parse warnings:", errors);
   if (!products.length) throw new Error("No products found in the workbook");
 

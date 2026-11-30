@@ -218,6 +218,15 @@ function BulkUpload({ onClose, onChanged, isSuperAdmin }: { onClose: () => void;
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<"append" | "replace">("append");
+  // Optional: put every product in the file into one existing category
+  const [categoryId, setCategoryId] = useState("");
+  const [cats, setCats] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    fetch("/api/categories")
+      .then((r) => r.json())
+      .then((j) => setCats(j.categories || []))
+      .catch(() => {});
+  }, []);
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [result, setResult] = useState<{ added: number; skipped: number; removed: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -231,6 +240,7 @@ function BulkUpload({ onClose, onChanged, isSuperAdmin }: { onClose: () => void;
       const fd = new FormData();
       fd.append("file", file);
       fd.append("mode", mode);
+      if (categoryId) fd.append("categoryId", categoryId);
       if (isPreview) fd.append("preview", "1");
       const res = await fetch("/api/products/import", { method: "POST", body: fd });
       const j = await res.json();
@@ -273,6 +283,28 @@ function BulkUpload({ onClose, onChanged, isSuperAdmin }: { onClose: () => void;
             }}
           />
         </div>
+        <label className="block text-xs font-semibold text-slate-700">
+          Category for these products
+          <select
+            value={categoryId}
+            onChange={(e) => {
+              setCategoryId(e.target.value);
+              setPreview(null);
+              setResult(null);
+            }}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal"
+          >
+            <option value="">Use the category named in the file (Category column or sheet name)</option>
+            {cats.map((c) => (
+              <option key={c.id} value={c.id}>
+                Put all products into: {c.name}
+              </option>
+            ))}
+          </select>
+          <span className="block mt-1 font-normal text-[11px] text-slate-500">
+            Category names in the file must match an existing category (e.g. &quot;Veterinary API&quot; matches &quot;Veterinary API&apos;s&quot;). Unknown names are listed and skipped.
+          </span>
+        </label>
         <div className="flex flex-wrap gap-4">
           <label className="flex items-center gap-2 text-xs cursor-pointer">
             <input type="radio" checked={mode === "append"} onChange={() => setMode("append")} />
@@ -301,7 +333,14 @@ function BulkUpload({ onClose, onChanged, isSuperAdmin }: { onClose: () => void;
                 </span>
               ))}
             </div>
-            {preview.errors.length > 0 && <p className="text-[11px] text-amber-700">{preview.errors.slice(0, 5).join(" · ")}</p>}
+            {preview.errors.length > 0 && (
+              <ul className="text-[11px] text-amber-800 list-disc pl-4 space-y-0.5">
+                {preview.errors.slice(0, 8).map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+                {preview.errors.length > 8 && <li>…and {preview.errors.length - 8} more</li>}
+              </ul>
+            )}
             {mode === "replace" && (
               <p className="text-[11px] font-semibold text-rose-700">
                 All current products will be removed. Existing documents keep the product names; stock batches of removed products are deleted.

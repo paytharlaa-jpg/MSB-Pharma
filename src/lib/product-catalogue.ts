@@ -15,17 +15,11 @@ export const slugify = (s: string) =>
 export function skuPrefix(categoryName: string): string {
   const known = CATEGORY_DEFS.find((d) => d.name.toLowerCase() === categoryName.toLowerCase());
   if (known) return known.prefix;
-  return (
-    categoryName
-      .replace(/[^A-Za-z ]/g, "")
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 3)
-      .padEnd(3, "X") || "PRD"
-  );
+  const words = categoryName.replace(/['’]s\b/gi, "").replace(/[^A-Za-z ]/g, " ").split(/\s+/).filter(Boolean);
+  if (!words.length) return "PRD";
+  const initials = words.map((w) => w[0]).join("");
+  // Three or more words: initials (e.g. "Active Pharma Ingredients" -> API); otherwise the first word ("Veterinary API's" -> VET)
+  return (initials.length >= 3 ? initials.slice(0, 3) : words[0].slice(0, 3).padEnd(3, "X")).toUpperCase();
 }
 
 /** Next free SKU number for a prefix (e.g. API-024). */

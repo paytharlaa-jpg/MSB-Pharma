@@ -6,7 +6,8 @@ import { parseProductWorkbook } from "@/lib/product-import";
 import { importProducts } from "@/lib/product-catalogue";
 
 /**
- * POST multipart: file=<xlsx|csv>, mode=append|replace, preview=1 (optional: parse only).
+ * POST multipart: file=<xlsx|csv>, mode=append|replace, preview=1 (optional: parse only),
+ * categoryId=<id> (optional: put every product in that category).
  * Accepts the client's catalogue workbook or the simple upload template.
  */
 export async function POST(request: Request) {
@@ -23,7 +24,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Only the Super Admin can replace the whole catalogue" }, { status: 403 });
     }
 
-    const { products, errors } = parseProductWorkbook(Buffer.from(await file.arrayBuffer()));
+    // Categories as they exist now (including ones the admin created), and an optional
+    // "put everything in this category" choice from the upload dialog
+    const categories = await prisma.productCategory.findMany({ select: { id: true, name: true } });
+    const chosenId = String(form.get("categoryId") || "");
+    const chosen = chosenId ? categories.find((c) => c.id === chosenId) : null;
+    if (chosenId && !chosen) return NextResponse.json({ error: "The chosen category no longer exists" }, { status: 400 });
+    const { products, errors } = parseProductWorkbook(Buffer.from(await file.arrayBuffer()), {
+      known: categories.map((c) => c.name),
+      forceCategory: chosen?.name ?? null,
+    });
     const byCategory: Record<string, number> = {};
     products.forEach((p) => (byCategory[p.category] = (byCategory[p.category] || 0) + 1));
     if (preview || products.length === 0) {

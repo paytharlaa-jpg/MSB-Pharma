@@ -1,9 +1,34 @@
 import React from "react";
+import { prisma } from "@/lib/db";
 import Link from "next/link";
 import Image from "next/image";
 import { Phone, Mail, MapPin, ArrowUpRight, ShieldCheck } from "lucide-react";
 
-export function Footer() {
+const DEFAULT_CATEGORIES = [
+  { name: "APIs", slug: "apis" },
+  { name: "Intermediates", slug: "intermediates" },
+  { name: "Excipients", slug: "excipients" },
+  { name: "Impurities", slug: "impurities" },
+  { name: "Specialty Chemicals", slug: "specialty-chemicals" },
+  { name: "Pellets", slug: "pellets" },
+];
+
+/** Categories that have products on the website, in catalogue order (new categories appear automatically). */
+async function footerCategories() {
+  try {
+    const rows = await prisma.productCategory.findMany({
+      where: { products: { some: { isActive: true, isApprovedForPublic: true } } },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { name: true, slug: true },
+    });
+    return rows.length ? rows : DEFAULT_CATEGORIES;
+  } catch {
+    return DEFAULT_CATEGORIES;
+  }
+}
+
+export async function Footer() {
+  const categories = await footerCategories();
   return (
     <footer className="bg-slate-50 text-slate-600 border-t border-slate-200 text-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
@@ -46,36 +71,13 @@ export function Footer() {
               Product Categories
             </h4>
             <ul className="space-y-2.5">
-              <li>
-                <Link href="/products?category=apis" className="hover:text-[#1b4db3] transition-colors">
-                  Active Pharmaceutical Ingredients (APIs)
-                </Link>
-              </li>
-              <li>
-                <Link href="/products?category=intermediates" className="hover:text-[#1b4db3] transition-colors">
-                  Intermediates
-                </Link>
-              </li>
-              <li>
-                <Link href="/products?category=excipients" className="hover:text-[#1b4db3] transition-colors">
-                  Excipients
-                </Link>
-              </li>
-              <li>
-                <Link href="/products?category=impurities" className="hover:text-[#1b4db3] transition-colors">
-                  Impurities
-                </Link>
-              </li>
-              <li>
-                <Link href="/products?category=specialty-chemicals" className="hover:text-[#1b4db3] transition-colors">
-                  Specialty Chemicals
-                </Link>
-              </li>
-              <li>
-                <Link href="/products?category=pellets" className="hover:text-[#1b4db3] transition-colors">
-                  Pellets
-                </Link>
-              </li>
+              {categories.map((c) => (
+                <li key={c.slug}>
+                  <Link href={`/products?category=${c.slug}`} className="hover:text-[#1b4db3] transition-colors">
+                    {c.slug === "apis" ? "Active Pharmaceutical Ingredients (APIs)" : c.name}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 

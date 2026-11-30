@@ -32,7 +32,28 @@ export const CATEGORY_DEFS = [
 const clean = (v: unknown) => (v === null || v === undefined ? "" : String(v).replace(/\s+/g, " ").trim());
 const isRequestCell = (v: string) => /^request enquiry$/i.test(v);
 
-/** Maps a sheet name or category text to one of the canonical categories. */
+/** Category name for comparing: case, apostrophes and singular/plural ignored ("Veterinary API's" = "veterinary api"). */
+export function normaliseCategory(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/['’`]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 2 && w.endsWith("s") ? w.slice(0, -1) : w))
+    .join(" ");
+}
+
+/** The existing category (from the database) that this text names exactly, if any. */
+export function matchExistingCategory(text: string, known: string[]): string | null {
+  const n = normaliseCategory(text);
+  if (!n) return null;
+  return known.find((k) => normaliseCategory(k) === n) ?? null;
+}
+
+/**
+ * Keyword guess used ONLY for the sheet names of the client's original catalogue workbook
+ * ("API List", "Intermediate", "SPECIALTY CHEMICALS"…). Never used when the text names an existing category.
+ */
 export function canonicalCategory(text: string): string | null {
   const t = text.toLowerCase();
   if (/pellet/.test(t)) return "Pellets";
@@ -60,7 +81,7 @@ function col(cells: string[], ...names: RegExp[]): number {
 }
 
 /** Simple template layout (also accepts the downloaded product list). */
-function parseTemplate(rows: Row[], hi: number, errors: string[]): ImportedProduct[] {
+function parseTemplate(rows: Row[], hi: number, errors: string[], opts: ParseOptions): ImportedProduct[] {
   const h = (rows[hi] || []).map((c) => clean(c).toLowerCase());
   const ci = {
     category: col(h, /^category/),
@@ -77,9 +98,14 @@ function parseTemplate(rows: Row[], hi: number, errors: string[]): ImportedProdu
   rows.slice(hi + 1).forEach((r, i) => {
     const name = clean(r[ci.name]);
     if (!name) return;
-    const cat = canonicalCategory(clean(r[ci.category]));
+    const text = ci.category >= 0 ? clean(r[ci.category]) : "";
+    const cat = opts.forceCategory || matchExistingCategory(text, opts.known);
     if (!cat) {
-      errors.push(`Row ${hi + i + 2}: unknown category "${clean(r[ci.category])}" for "${name}"`);
+      errors.push(
+        text
+          ? `Row ${hi + i + 2}: category "${text}" does not exist for "${name}" – create it under Categories first, or choose a category for the whole file`
+          : `Row ${hi + i + 2}: no category for "${name}" – fill the Category column, or choose a category for the whole file`
+      );
       return;
     }
     const get = (k: number) => (k >= 0 ? clean(r[k]) || undefined : undefined);
@@ -99,12 +125,10 @@ function parseTemplate(rows: Row[], hi: number, errors: string[]): ImportedProdu
 }
 
 /** One sheet of the client's catalogue workbook. */
-function parseCatalogueSheet(sheetName: string, rows: Row[], errors: string[]): ImportedProduct[] {
-  const category = canonicalCategory(sheetName);
-  if (!category) return [];
+function parseCatalogueSheet(sheetName: string, rows: Row[], errors: string[], category: string, layout: string): ImportedProduct[] {
   const out: ImportedProduct[] = [];
 
-  if (category === "Specialty Chemicals") {
+  if (layout === "Specialty Chemicals") {
     // Three side-by-side column groups: SL.No | Chemical Name | Request Enquiry
     const hi = headerIndex(rows, (c) => c.some((x) => /chemical name/.test(x)));
     const h = (rows[hi] || []).map((c) => clean(c).toLowerCase());
@@ -121,7 +145,7 @@ function parseCatalogueSheet(sheetName: string, rows: Row[], errors: string[]): 
     return out;
   }
 
-  if (category === "Pellets") {
+  if (layout === "Pellets") {
     const hi = headerIndex(rows, (c) => c.some((x) => /brand name/.test(x)));
     rows.slice(hi + 1).forEach((r) => {
       const name = clean(r[0]);
@@ -130,7 +154,7 @@ function parseCatalogueSheet(sheetName: string, rows: Row[], errors: string[]): 
     return out;
   }
 
-  if (category === "Excipients" || category === "Impurities") {
+  if (layout === "Excipients" || layout === "Impurities") {
     // Category | Product Name | CAS Number (category carried down until it changes)
     const hi = headerIndex(rows, (c) => c.some((x) => /product name/.test(x)));
     const h = (rows[hi] || []).map((c) => clean(c).toLowerCase());
@@ -145,7 +169,7 @@ function parseCatalogueSheet(sheetName: string, rows: Row[], errors: string[]): 
     return out;
   }
 
-  if (category === "Intermediates") {
+  if (layout === "Intermediates") {
     const hi = headerIndex(rows, (c) => c.some((x) => /intermediate name/.test(x)));
     const h = (rows[hi] || []).map((c) => clean(c).toLowerCase());
     const ci = { name: col(h, /intermediate name/), cas: col(h, /cas/), use: col(h, /api name|end use/) };
@@ -157,14 +181,14 @@ function parseCatalogueSheet(sheetName: string, rows: Row[], errors: string[]): 
     return out;
   }
 
-  // APIs: Sr. No. | Product Name | IH-DMF | Grade | Therapeutic Category | CAS Number
+  // APIs and any other category: Sr. No. | Product Name | CAS Number | Grade / Pharmacopoeia | (IH-)DMF | Therapeutic Category / Use
   const hi = headerIndex(rows, (c) => c.some((x) => /product name/.test(x)));
   if (hi < 0) {
     errors.push(`Sheet "${sheetName}": header row not found`);
     return out;
   }
   const h = (rows[hi] || []).map((c) => clean(c).toLowerCase());
-  const ci = { name: col(h, /product name/), dmf: col(h, /ih.?dmf/), grade: col(h, /grade/), thera: col(h, /therapeutic/), cas: col(h, /cas/) };
+  const ci = { name: col(h, /product name/), dmf: col(h, /dmf/), grade: col(h, /grade|pharmacop/), thera: col(h, /therapeutic|end use|^use$/), cas: col(h, /cas/) };
   rows.slice(hi + 1).forEach((r) => {
     const name = clean(r[ci.name]);
     if (!name || isRequestCell(name)) return;
@@ -181,15 +205,53 @@ function parseCatalogueSheet(sheetName: string, rows: Row[], errors: string[]): 
   return out;
 }
 
-export function parseProductWorkbook(buffer: ArrayBuffer | Buffer): { products: ImportedProduct[]; errors: string[] } {
+export interface ParseOptions {
+  /** Names of the categories that exist in the database (including ones the admin created). */
+  known: string[];
+  /** Put every product in this existing category, whatever the file says. */
+  forceCategory?: string | null;
+}
+
+/** Title above the header row (e.g. "Veterinary API") naming an existing category. */
+function titleCategory(rows: Row[], known: string[]): string | null {
+  const hi = headerIndex(rows, (c) => c.some((x) => /product name|chemical name|intermediate name|brand name/.test(x)));
+  for (let i = 0; i < Math.max(hi, 0); i++) {
+    for (const cell of rows[i] || []) {
+      const hit = matchExistingCategory(clean(cell), known);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+export function parseProductWorkbook(buffer: ArrayBuffer | Buffer, opts: ParseOptions): { products: ImportedProduct[]; errors: string[] } {
   const wb = XLSX.read(buffer, { type: "buffer" });
   const errors: string[] = [];
   const products: ImportedProduct[] = [];
   for (const sheetName of wb.SheetNames) {
     const rows = XLSX.utils.sheet_to_json<Row>(wb.Sheets[sheetName], { header: 1, defval: "" });
+    if (!rows.some((r) => (r || []).some((c) => clean(c)))) continue; // empty sheet
+
+    // 1. Exact category: chosen for the whole file, or named by the sheet / the title above the table
+    const exact = opts.forceCategory || matchExistingCategory(sheetName, opts.known) || titleCategory(rows, opts.known);
+    // (The original catalogue workbook's sheets - APIs, Intermediate, Excipients, Impurities,
+    // SPECIALTY CHEMICALS, Pellets - match the existing categories exactly, so no keyword guessing is needed.)
+    const guessed: string | null = null;
+
     const tmplHeader = headerIndex(rows, (c) => c.some((x) => /^category/.test(x)) && c.some((x) => /product name|chemical name/.test(x)) && c.length >= 2);
-    const isTemplate = tmplHeader >= 0 && !canonicalCategory(sheetName);
-    products.push(...(isTemplate ? parseTemplate(rows, tmplHeader, errors) : parseCatalogueSheet(sheetName, rows, errors)));
+    const isTemplate = tmplHeader >= 0 && !exact && !guessed;
+    if (isTemplate) {
+      products.push(...parseTemplate(rows, tmplHeader, errors, opts));
+      continue;
+    }
+    const category = exact || guessed;
+    if (!category) {
+      errors.push(`Sheet "${sheetName}": category not recognised – name the sheet after an existing category, add a Category column, or choose a category for the whole file`);
+      continue;
+    }
+    // Special column layouts exist only for the original six categories; anything else uses the API layout
+    const layout = CATEGORY_DEFS.some((d) => d.name === category) ? category : "APIs";
+    products.push(...parseCatalogueSheet(sheetName, rows, errors, category, layout));
   }
   return { products, errors };
 }
