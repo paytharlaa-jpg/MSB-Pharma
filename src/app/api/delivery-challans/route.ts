@@ -22,6 +22,7 @@ export async function GET(request: Request) {
         invoice: { select: { id: true, invoiceNumber: true, grandTotal: true } },
         createdBy: { select: { id: true, name: true, email: true } },
         items: {
+          orderBy: { id: "asc" },
           include: {
             product: { select: { id: true, name: true, sku: true, unitOfMeasurement: true } },
             batch: { select: { id: true, batchNumber: true, expiryDate: true, storageLocation: true } },
@@ -113,7 +114,7 @@ export async function POST(request: Request) {
       },
       include: {
         customer: true,
-        items: { include: { product: true, batch: true } },
+        items: { orderBy: { id: "asc" }, include: { product: true, batch: true } },
       },
     });
 

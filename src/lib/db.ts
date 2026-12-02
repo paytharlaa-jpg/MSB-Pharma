@@ -14,6 +14,9 @@ export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
+    // Saving a document also posts stock in the same transaction; over an internet database
+    // connection that can take several seconds, so allow more than Prisma's 5-second default.
+    transactionOptions: { maxWait: 15000, timeout: 60000 },
   });
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;

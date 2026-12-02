@@ -15,7 +15,7 @@ export async function poSupplierId(tx: Tx, purchaseOrderId: string | null | unde
  * (picked on the form, or same name as in the product master). A QC-rejected GRN posts nothing.
  */
 export async function postGrnStock(tx: Tx, grnId: string, userId: string) {
-  const grn = await tx.goodsReceiptNote.findUnique({ where: { id: grnId }, include: { items: true } });
+  const grn = await tx.goodsReceiptNote.findUnique({ where: { id: grnId }, include: { items: { orderBy: { id: "asc" } } } });
   if (!grn) return;
   const ids = await resolveProductIds(tx, grn.items.map((i) => ({ productId: i.productId, description: i.materialDescription })));
   for (let k = 0; k < grn.items.length; k++) {
@@ -45,7 +45,7 @@ export async function postGrnStock(tx: Tx, grnId: string, userId: string) {
 
 /** Dispatch from stock for a tax invoice (lines matched to the product master by name). */
 export async function postInvoiceStock(tx: Tx, invoiceId: string, userId: string) {
-  const inv = await tx.invoice.findUnique({ where: { id: invoiceId }, include: { items: true } });
+  const inv = await tx.invoice.findUnique({ where: { id: invoiceId }, include: { items: { orderBy: { id: "asc" } } } });
   if (!inv) return;
   const ids = await resolveProductIds(tx, inv.items.map((i) => ({ productId: i.productId, description: i.description })));
   for (let k = 0; k < inv.items.length; k++) {
@@ -64,7 +64,7 @@ export async function postInvoiceStock(tx: Tx, invoiceId: string, userId: string
 
 /** Dispatch from stock for an export invoice. */
 export async function postExportStock(tx: Tx, exportId: string, userId: string) {
-  const inv = await tx.exportInvoice.findUnique({ where: { id: exportId }, include: { items: true } });
+  const inv = await tx.exportInvoice.findUnique({ where: { id: exportId }, include: { items: { orderBy: { id: "asc" } } } });
   if (!inv) return;
   const ids = await resolveProductIds(tx, inv.items.map((i) => ({ productId: i.productId, description: i.description })));
   for (let k = 0; k < inv.items.length; k++) {
@@ -83,7 +83,7 @@ export async function postExportStock(tx: Tx, exportId: string, userId: string) 
 
 /** Sales return: goods come back into stock only when QC says "Accept & restock". */
 export async function postReturnStock(tx: Tx, returnId: string, userId: string) {
-  const sr = await tx.salesReturn.findUnique({ where: { id: returnId }, include: { items: true } });
+  const sr = await tx.salesReturn.findUnique({ where: { id: returnId }, include: { items: { orderBy: { id: "asc" } } } });
   if (!sr) return;
   const ids = await resolveProductIds(tx, sr.items.map((i) => ({ productId: i.productId, description: i.description })));
   for (let k = 0; k < sr.items.length; k++) {

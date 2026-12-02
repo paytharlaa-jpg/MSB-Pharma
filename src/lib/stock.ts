@@ -21,7 +21,8 @@ export interface StockLine {
 export async function resolveProductIds(tx: Tx, lines: { productId?: string | null; description?: string | null }[]) {
   const missing = lines.filter((l) => !l.productId && l.description).map((l) => l.description as string);
   if (!missing.length) return lines.map((l) => l.productId || null);
-  const products = await tx.product.findMany({ select: { id: true, name: true } });
+  // Switched-off products first, so an active product with the same name wins in the map below
+  const products = await tx.product.findMany({ select: { id: true, name: true }, orderBy: { isActive: "asc" } });
   const byName = new Map(products.map((p) => [norm(p.name), p.id]));
   return lines.map((l) => l.productId || (l.description ? byName.get(norm(l.description)) || null : null));
 }
@@ -101,6 +102,13 @@ export async function reverseStock(tx: Tx, sourceType: StockSource, sourceId: st
     }
   }
   if (rows.length) await tx.stockAdjustment.deleteMany({ where: { sourceType, sourceId } });
+  // Batches that only existed because of this document (now empty, no other movements, not on a challan) go too
+  const batchIds = Array.from(new Set(rows.map((r) => r.batchId).filter((x): x is string => !!x)));
+  if (batchIds.length) {
+    await tx.productBatch.deleteMany({
+      where: { id: { in: batchIds }, currentQuantity: 0, stockAdjustments: { none: {} }, challanItems: { none: {} } },
+    });
+  }
 }
 
 /** Re-posts a document's stock in one go. */
@@ -194,8 +202,8 @@ export async function purchaseRequirement() {
     where: { status: { in: ["ISSUED", "PARTIALLY_RECEIVED"] } },
     select: {
       poNumber: true,
-      items: { select: { productId: true, description: true, quantity: true } },
-      goodsReceiptNotes: { select: { items: { select: { productId: true, materialDescription: true, acceptedQuantity: true } } } },
+      items: { orderBy: { id: "asc" }, select: { productId: true, description: true, quantity: true } },
+      goodsReceiptNotes: { select: { items: { orderBy: { id: "asc" }, select: { productId: true, materialDescription: true, acceptedQuantity: true } } } },
     },
   });
   const demand = new Map<string, { qty: number; refs: Set<string>; customers: Set<string> }>();

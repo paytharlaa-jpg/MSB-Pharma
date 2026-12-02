@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   // ?fromInvoice=<id>: customer + lines of a tax invoice to pre-fill a return
   const fromInvoice = sp.get("fromInvoice");
   if (fromInvoice) {
-    const inv = await prisma.invoice.findUnique({ where: { id: fromInvoice }, include: { items: true } });
+    const inv = await prisma.invoice.findUnique({ where: { id: fromInvoice }, include: { items: { orderBy: { id: "asc" } } } });
     if (!inv) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
     return NextResponse.json({
       success: true,

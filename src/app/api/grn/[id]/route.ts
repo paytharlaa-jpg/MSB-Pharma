@@ -13,7 +13,7 @@ export async function GET(request: Request, { params }: Ctx) {
   const user = await requireModule(request, "grn");
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  const grn = await prisma.goodsReceiptNote.findUnique({ where: { id }, include: { items: true } });
+  const grn = await prisma.goodsReceiptNote.findUnique({ where: { id }, include: { items: { orderBy: { id: "asc" } } } });
   if (!grn) return NextResponse.json({ error: "GRN not found" }, { status: 404 });
   return NextResponse.json({ success: true, grn });
 }
@@ -34,7 +34,7 @@ export async function PUT(request: Request, { params }: Ctx) {
       const updated = await tx.goodsReceiptNote.update({
         where: { id },
         data: { ...data, supplierId: await poSupplierId(tx, data.purchaseOrderId), items: { create: items } },
-        include: { items: true },
+        include: { items: { orderBy: { id: "asc" } } },
       });
       await postGrnStock(tx, id, user.id);
       return updated;

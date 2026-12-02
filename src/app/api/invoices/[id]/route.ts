@@ -31,7 +31,7 @@ export async function PUT(request: Request, { params }: Ctx) {
       const updated = await tx.invoice.update({
         where: { id },
         data: { ...data, ...paymentStatusFor(data.grandTotal, existing.paidAmount), items: { create: items } },
-        include: { items: true, payments: true },
+        include: { items: { orderBy: { id: "asc" } }, payments: true },
       });
       await postInvoiceStock(tx, id, user.id);
       return updated;

@@ -92,7 +92,7 @@ export function loadLogo(): string | null {
 }
 
 /** Shared letterhead used by GRN and invoice PDFs. */
-export function drawLetterhead(doc: jsPDF, contact: { email?: string; gstin?: string } = {}) {
+export function drawLetterhead(doc: jsPDF, contact: { email?: string; gstin?: string; phone?: string; address?: string } = {}) {
   const logo = loadLogo();
   if (logo) doc.addImage(logo, "PNG", 34, 31.7, 68, 68);
 
@@ -110,9 +110,9 @@ export function drawLetterhead(doc: jsPDF, contact: { email?: string; gstin?: st
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(0, 0, 0);
-  doc.text(COMPANY.address, 113.4, 80.2);
+  doc.text(contact.address || COMPANY.address, 113.4, 80.2);
   doc.text(
-    `Phone: ${COMPANY.phone}  |  Email: ${contact.email || COMPANY.email || "____________________"}  |  GSTIN: ${contact.gstin || COMPANY.gstin || "____________________"}`,
+    `Phone: ${contact.phone || COMPANY.phone}  |  Email: ${contact.email || COMPANY.email || "____________________"}  |  GSTIN: ${contact.gstin || COMPANY.gstin || "____________________"}`,
     113.4,
     90.7
   );
@@ -255,7 +255,7 @@ function labelValue(doc: jsPDF, x: number, y: number, label: string, value: stri
   return cx;
 }
 
-export function generateGrnPdf(g: GrnPdfData, contact: { email?: string; gstin?: string } = {}): jsPDF {
+export function generateGrnPdf(g: GrnPdfData, contact: { email?: string; gstin?: string; phone?: string; address?: string } = {}): jsPDF {
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   let page = 1;
 

@@ -16,6 +16,7 @@ export async function GET(
         invoice: true,
         createdBy: { select: { id: true, name: true, email: true } },
         items: {
+          orderBy: { id: "asc" },
           include: {
             product: { select: { id: true, name: true, sku: true, unitOfMeasurement: true, grade: true } },
             batch: true,
@@ -65,7 +66,7 @@ export async function PUT(
 
     const existing = await prisma.deliveryChallan.findUnique({
       where: { id },
-      include: { items: true },
+      include: { items: { orderBy: { id: "asc" } } },
     });
 
     if (!existing) {
@@ -125,7 +126,7 @@ export async function PUT(
       },
       include: {
         customer: true,
-        items: { include: { product: true, batch: true } },
+        items: { orderBy: { id: "asc" }, include: { product: true, batch: true } },
       },
     });
 

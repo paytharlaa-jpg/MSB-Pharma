@@ -27,6 +27,8 @@ export interface ChallanPdfData {
   lrNumber: string | null;
   dispatchDetails: string | null;
   notes: string | null;
+  /** Company details from Settings > Company Profile (falls back to the defaults). */
+  company?: { name?: string; address?: string; phone?: string; email?: string; gstin?: string } | null;
   /** Tax invoice this dispatch is against (printed as a strip under the transport details). */
   invoice?: {
     number: string;
@@ -80,13 +82,19 @@ export function generateChallanPdf(data: ChallanPdfData): jsPDF {
     }
   }
 
-  text(doc, COMPANY.name, L + 74, y + 24, { bold: true, size: 15, color: NAVY });
+  const co = data.company || {};
+  const coName = co.name || COMPANY.name;
+  text(doc, coName, L + 74, y + 24, { bold: true, size: 15, color: NAVY });
   text(doc, COMPANY.tagline, L + 74, y + 36, { bold: true, size: 8.5, color: GREEN });
-  text(doc, COMPANY.address, L + 74, y + 48, { size: 7.2, color: [70, 70, 70] });
-  text(doc, `Phone: ${COMPANY.phone} | State: ${COMPANY.stateName} (${COMPANY.stateCode})`, L + 74, y + 59, {
-    size: 7.2,
-    color: [70, 70, 70],
-  });
+  text(doc, doc.splitTextToSize(co.address || COMPANY.address, R - L - 84)[0] || "", L + 74, y + 48, { size: 7.2, color: [70, 70, 70] });
+  const contactLine = [
+    `Phone: ${co.phone || COMPANY.phone}`,
+    co.email ? `Email: ${co.email}` : "",
+    co.gstin ? `GSTIN: ${co.gstin}` : `State: ${COMPANY.stateName} (${COMPANY.stateCode})`,
+  ]
+    .filter(Boolean)
+    .join("  |  ");
+  text(doc, contactLine, L + 74, y + 59, { size: 7.2, color: [70, 70, 70] });
 
   y += 72;
   doc.setDrawColor(...GREY);
@@ -148,7 +156,7 @@ export function generateChallanPdf(data: ChallanPdfData): jsPDF {
   // 2b. Against Tax Invoice
   if (data.invoice) {
     const inv = data.invoice;
-    const stripH = 34;
+    const stripH = 38;
     doc.setFillColor(248, 250, 252);
     doc.rect(L, y, R - L, 14, "F");
     text(doc, "AGAINST TAX INVOICE", L + 6, y + 10, { bold: true, size: 8, color: NAVY });
@@ -160,13 +168,18 @@ export function generateChallanPdf(data: ChallanPdfData): jsPDF {
       { label: "Place of Supply", value: inv.placeOfSupply || "-" },
       { label: "Invoice Value", value: `Rs. ${Number(inv.grandTotal || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
     ];
-    const w = (R - L) / cells.length;
+    // Column widths (sum = R - L): invoice no. & date needs the most room
+    const widths = [150, 100, 100, 85, R - L - 435];
+    let x = L;
     cells.forEach((c, i) => {
-      const x = L + i * w;
+      const w = widths[i];
       if (i > 0) doc.line(x, y + 14, x, y + stripH);
-      text(doc, c.label, x + 5, y + 22, { size: 6.6, color: [90, 90, 90] });
-      const v = doc.splitTextToSize(c.value, w - 10)[0] || "";
-      text(doc, v, x + 5, y + 31, { size: 7.6, bold: true });
+      text(doc, c.label, x + 6, y + 24, { size: 6.6, color: [90, 90, 90] });
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.6);
+      const v = doc.splitTextToSize(c.value, w - 12)[0] || "";
+      text(doc, v, x + 6, y + 33, { size: 7.6, bold: true });
+      x += w;
     });
     y += stripH;
     doc.line(L, y, R, y);
@@ -253,7 +266,7 @@ export function generateChallanPdf(data: ChallanPdfData): jsPDF {
   text(doc, "Receiver Signature & Official Stamp", L + 12, BOTTOM - 18, { bold: true, size: 7.5 });
 
   // Right: Dispatcher Signatory
-  text(doc, `For ${COMPANY.name}`, MID_L + 16, y + 15, { bold: true, size: 8.5, color: NAVY });
+  text(doc, `For ${coName}`, MID_L + 16, y + 15, { bold: true, size: 8.5, color: NAVY });
   text(doc, "Warehouse Dispatch Manager / Quality Signatory", MID_L + 16, BOTTOM - 18, { bold: true, size: 7.5 });
 
   drawFooter(doc, 1);

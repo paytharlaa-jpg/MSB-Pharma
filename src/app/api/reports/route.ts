@@ -139,7 +139,7 @@ export async function GET(request: Request) {
         const data = await prisma.goodsReceiptNote.findMany({
           where: { ...(hasRange ? { receiptDate: range } : {}), ...grnSearchWhere(q) },
           orderBy: { receiptDate: "asc" },
-          include: { items: true },
+          include: { items: { orderBy: { id: "asc" } } },
         });
         const rows = data.flatMap((g) =>
           (g.items.length ? g.items : [null]).map((i) => ({

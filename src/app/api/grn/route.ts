@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     const grns = await prisma.goodsReceiptNote.findMany({
       where: { ...grnSearchWhere(q), ...(status ? { qcStatus: status } : {}) },
       orderBy: { receiptDate: "desc" },
-      include: { items: true },
+      include: { items: { orderBy: { id: "asc" } } },
     });
     return NextResponse.json({ success: true, grns });
   } catch (error: unknown) {
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
           receivedByUserId: user.id,
           items: { create: items },
         },
-        include: { items: true },
+        include: { items: { orderBy: { id: "asc" } } },
       });
       await postGrnStock(tx, created.id, user.id);
       return created;

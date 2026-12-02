@@ -47,7 +47,7 @@ const DEFS: Record<string, Def> = {
         await prisma.quotation.findMany({
           where: range("quotationDate", from, to),
           orderBy: { quotationDate: "asc" },
-          include: { customer: true, items: true, proformas: { select: { proformaNumber: true } }, invoices: { select: { invoiceNumber: true } } },
+          include: { customer: true, items: { orderBy: { id: "asc" } }, proformas: { select: { proformaNumber: true } }, invoices: { select: { invoiceNumber: true } } },
         })
       ).map((q) => ({
         number: q.quotationNumber,
@@ -91,7 +91,7 @@ const DEFS: Record<string, Def> = {
     ],
     rows: async (from, to) =>
       (
-        await prisma.proformaInvoice.findMany({ where: range("proformaDate", from, to), orderBy: { proformaDate: "asc" }, include: { items: true, quotation: { select: { quotationNumber: true } } } })
+        await prisma.proformaInvoice.findMany({ where: range("proformaDate", from, to), orderBy: { proformaDate: "asc" }, include: { items: { orderBy: { id: "asc" } }, quotation: { select: { quotationNumber: true } } } })
       ).map((p) => ({
         number: p.proformaNumber,
         date: p.proformaDate,
@@ -138,7 +138,7 @@ const DEFS: Record<string, Def> = {
       { header: "Status", key: "status", width: 10 },
     ],
     rows: async (from, to) =>
-      (await prisma.exportInvoice.findMany({ where: range("invoiceDate", from, to), orderBy: { invoiceDate: "asc" }, include: { items: true } })).map((e) => ({
+      (await prisma.exportInvoice.findMany({ where: range("invoiceDate", from, to), orderBy: { invoiceDate: "asc" }, include: { items: { orderBy: { id: "asc" } } } })).map((e) => ({
         number: e.invoiceNumber,
         date: e.invoiceDate,
         pl: e.packingListNumber || "",
@@ -186,7 +186,7 @@ const DEFS: Record<string, Def> = {
       { header: "Credit Note / Ref.", key: "cn", width: 16 },
     ],
     rows: async (from, to) =>
-      (await prisma.salesReturn.findMany({ where: range("returnDate", from, to), orderBy: { returnDate: "asc" }, include: { items: true, invoice: { select: { invoiceNumber: true } } } })).map((s) => {
+      (await prisma.salesReturn.findMany({ where: range("returnDate", from, to), orderBy: { returnDate: "asc" }, include: { items: { orderBy: { id: "asc" } }, invoice: { select: { invoiceNumber: true } } } })).map((s) => {
         let reasons: string[] = [];
         try {
           reasons = JSON.parse(s.reasons);

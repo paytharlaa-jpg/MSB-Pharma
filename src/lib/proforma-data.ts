@@ -5,7 +5,7 @@ import type { SalesDocData } from "./doc-renderers";
 export const PROFORMA_STATUSES = ["ISSUED", "CONFIRMED", "CANCELLED"] as const;
 
 export const PROFORMA_INCLUDE = {
-  items: { include: { product: { select: { id: true, name: true, sku: true } } } },
+  items: { orderBy: { id: "asc" }, include: { product: { select: { id: true, name: true, sku: true } } } },
   quotation: { select: { id: true, quotationNumber: true } },
   customer: { select: { id: true, name: true } },
 } as const;
@@ -73,7 +73,7 @@ export async function proformaPayload(body: Record<string, unknown>) {
 
 /** Pre-fills a proforma from an accepted quotation (buyer, terms and lines). */
 export async function proformaDraftFromQuotation(quotationId: string) {
-  const q = await prisma.quotation.findUnique({ where: { id: quotationId }, include: { customer: true, items: { include: { product: { select: { name: true } } } } } });
+  const q = await prisma.quotation.findUnique({ where: { id: quotationId }, include: { customer: true, items: { orderBy: { id: "asc" }, include: { product: { select: { name: true } } } } } });
   if (!q) return null;
   const c = q.customer;
   return {

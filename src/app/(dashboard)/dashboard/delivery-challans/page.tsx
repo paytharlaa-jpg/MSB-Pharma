@@ -73,7 +73,7 @@ interface InvoiceOption {
 export default function DeliveryChallansPage() {
   const [challans, setChallans] = useState<DeliveryChallan[]>([]);
   const [customers, setCustomers] = useState<Array<{ id: string; name: string; address?: string }>>([]);
-  const [products, setProducts] = useState<Array<{ id: string; name: string; sku: string; unitOfMeasurement: string }>>([]);
+  const [products, setProducts] = useState<Array<{ id: string; name: string; sku: string; unitOfMeasurement: string; isActive?: boolean }>>([]);
   const [batches, setBatches] = useState<Array<{ id: string; batchNumber: string; productId: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -227,7 +227,8 @@ export default function DeliveryChallansPage() {
     const addr = !inv.shipToSameAsBilling && inv.shipToAddress ? inv.shipToAddress : inv.customerAddress;
     if (addr) setDeliveryAddress(addr);
     if (inv.vehicleNumber) setVehicleNumber(inv.vehicleNumber);
-    const byName = new Map(products.map((p) => [p.name.toLowerCase(), p]));
+    // Active products win over switched-off ones with the same name
+    const byName = new Map([...products].sort((a, b) => Number(a.isActive !== false) - Number(b.isActive !== false)).map((p) => [p.name.toLowerCase(), p]));
     setItems(
       inv.items.map((it) => {
         const prod = (it.productId && products.find((p) => p.id === it.productId)) || byName.get((it.description || "").trim().toLowerCase());

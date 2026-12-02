@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { generateChallanPdf } from "@/lib/challan-pdf";
+import { loadCompanyProfile } from "@/lib/invoice-profile-server";
 
 export async function GET(
   request: Request,
@@ -20,6 +21,7 @@ export async function GET(
         customer: true,
         invoice: { select: { invoiceNumber: true, invoiceDate: true, poReference: true, ewayBillNumber: true, placeOfSupply: true, grandTotal: true } },
         items: {
+          orderBy: { id: "asc" },
           include: {
             product: { select: { name: true, sku: true } },
             batch: { select: { batchNumber: true } },
@@ -32,6 +34,7 @@ export async function GET(
       return NextResponse.json({ error: "Delivery Challan not found" }, { status: 404 });
     }
 
+    const profile = await loadCompanyProfile();
     const doc = generateChallanPdf({
       challanNumber: challan.challanNumber,
       deliveryDate: challan.deliveryDate,
@@ -46,6 +49,13 @@ export async function GET(
       lrNumber: challan.lrNumber,
       dispatchDetails: challan.dispatchDetails,
       notes: challan.notes,
+      company: {
+        name: profile.companyName,
+        address: profile.address,
+        phone: profile.phone,
+        email: profile.email,
+        gstin: profile.gstin,
+      },
       invoice: challan.invoice
         ? {
             number: challan.invoice.invoiceNumber,

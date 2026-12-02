@@ -8,7 +8,7 @@ export const COMPANY = {
   tagline: "Quality Products, Global Supply",
   motto: "Quality  •  Reliability  •  Trust",
   address: "Plot No. 128, Kamala Prasanna Nagar, Allwyn Colony, Kukatpally, Hyderabad - 500072, Telangana, India",
-  phone: "+91 90639 22242",
+  phone: "+91 8008335333",
   email: "",
   gstin: "",
   stateCode: "36",

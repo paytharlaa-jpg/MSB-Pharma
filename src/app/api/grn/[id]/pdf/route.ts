@@ -11,7 +11,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   try {
     const { id } = await params;
-    const grn = await prisma.goodsReceiptNote.findUnique({ where: { id }, include: { items: true } });
+    const grn = await prisma.goodsReceiptNote.findUnique({ where: { id }, include: { items: { orderBy: { id: "asc" } } } });
     if (!grn) return NextResponse.json({ error: "GRN not found" }, { status: 404 });
 
     const doc = generateGrnPdf({

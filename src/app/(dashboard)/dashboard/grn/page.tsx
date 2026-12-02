@@ -264,7 +264,7 @@ export default function GrnPage() {
   useEffect(() => {
     fetch("/api/products?public=true")
       .then((r) => r.json())
-      .then((j) => setProducts((j.products || []).map((p: { name: string }) => p.name)))
+      .then((j) => setProducts(Array.from(new Set<string>((j.products || []).map((p: { name: string }) => p.name)))))
       .catch(() => {});
   }, []);
 

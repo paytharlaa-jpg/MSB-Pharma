@@ -8,7 +8,7 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 // ---------------------------------------------------------------------------------------------
 // Export invoice + packing list (one record, two documents)
 // ---------------------------------------------------------------------------------------------
-export const EXPORT_INCLUDE = { items: { include: { product: { select: { id: true, name: true } } } } } as const;
+export const EXPORT_INCLUDE = { items: { orderBy: { id: "asc" }, include: { product: { select: { id: true, name: true } } } } } as const;
 export const loadExport = (id: string) => prisma.exportInvoice.findUnique({ where: { id }, include: EXPORT_INCLUDE });
 
 const EXPORT_TEXT = [
@@ -81,7 +81,7 @@ export function exportDocData(e: EX): ExportDocData {
 // Sales return
 // ---------------------------------------------------------------------------------------------
 export const RETURN_INCLUDE = {
-  items: { include: { product: { select: { id: true, name: true } } } },
+  items: { orderBy: { id: "asc" }, include: { product: { select: { id: true, name: true } } } },
   invoice: { select: { id: true, invoiceNumber: true, invoiceDate: true } },
 } as const;
 export const loadReturn = (id: string) => prisma.salesReturn.findUnique({ where: { id }, include: RETURN_INCLUDE });

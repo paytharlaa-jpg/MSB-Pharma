@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     const invoices = await prisma.invoice.findMany({
       where: { ...invoiceSearchWhere(q), ...(paymentStatus ? { paymentStatus } : {}) },
       orderBy: { invoiceDate: "desc" },
-      include: { items: true, payments: { orderBy: { paymentDate: "asc" } } },
+      include: { items: { orderBy: { id: "asc" } }, payments: { orderBy: { paymentDate: "asc" } } },
     });
 
     // Distinct past customers, so the form can auto-fill details for repeat buyers
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
           createdByUserId: user.id,
           items: { create: items },
         },
-        include: { items: true, payments: true },
+        include: { items: { orderBy: { id: "asc" } }, payments: true },
       });
       await postInvoiceStock(tx, created.id, user.id);
       return created;

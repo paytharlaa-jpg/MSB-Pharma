@@ -7,7 +7,7 @@ export const PO_STATUSES = ["DRAFT", "ISSUED", "PARTIALLY_RECEIVED", "COMPLETED"
 export const PO_INCLUDE = {
   supplier: true,
   createdBy: { select: { id: true, name: true, email: true } },
-  items: { include: { product: { select: { id: true, name: true, sku: true, unitOfMeasurement: true } } } },
+  items: { orderBy: { id: "asc" }, include: { product: { select: { id: true, name: true, sku: true, unitOfMeasurement: true } } } },
   payments: { orderBy: { paymentDate: "asc" as const } },
   goodsReceiptNotes: {
     select: {
@@ -17,7 +17,7 @@ export const PO_INCLUDE = {
       qcStatus: true,
       remarks: true,
       invoiceNumberDate: true,
-      items: { select: { productId: true, materialDescription: true, receivedQuantity: true, acceptedQuantity: true, rejectedQuantity: true, remarks: true } },
+      items: { orderBy: { id: "asc" }, select: { productId: true, materialDescription: true, receivedQuantity: true, acceptedQuantity: true, rejectedQuantity: true, remarks: true } },
     },
     orderBy: { receiptDate: "asc" as const },
   },

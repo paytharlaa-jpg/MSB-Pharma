@@ -8,7 +8,7 @@ export const QUOTATION_STATUSES = ["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXP
 export const QUOTATION_INCLUDE = {
   customer: { select: { id: true, name: true, phone: true, email: true, gstin: true, address: true, city: true, state: true, country: true, contactPerson: true, isBlocked: true, blockReason: true } },
   createdBy: { select: { id: true, name: true, email: true } },
-  items: { include: { product: { select: { id: true, name: true, sku: true, unitOfMeasurement: true, grade: true, casNumber: true } } } },
+  items: { orderBy: { id: "asc" }, include: { product: { select: { id: true, name: true, sku: true, unitOfMeasurement: true, grade: true, casNumber: true } } } },
   invoices: { select: { id: true, invoiceNumber: true, status: true, grandTotal: true } },
   proformas: { select: { id: true, proformaNumber: true, status: true, grandTotal: true } },
 } as const;
