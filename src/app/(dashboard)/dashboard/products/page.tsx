@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
 import { ProductMasterTools } from "@/components/dashboard/ProductMasterTools";
+import { ProductStockPanel } from "@/components/dashboard/ProductStockPanel";
 import { useCurrentUser } from "@/components/dashboard/useCurrentUser";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -263,7 +264,7 @@ export default function ProductsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={fetchProducts} disabled={loading}>
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
@@ -585,6 +586,15 @@ export default function ProductsPage() {
             </Button>
           </div>
         </form>
+        {editProduct && canEdit && (
+          <ProductStockPanel
+            key={editProduct.id}
+            productId={editProduct.id}
+            unit={editProduct.unitOfMeasurement || "KG"}
+            initialBatches={editProduct.batches}
+            onChanged={fetchProducts}
+          />
+        )}
       </Modal>
 
       {/* View Product Details Modal */}

@@ -27,6 +27,15 @@ export interface ChallanPdfData {
   lrNumber: string | null;
   dispatchDetails: string | null;
   notes: string | null;
+  /** Tax invoice this dispatch is against (printed as a strip under the transport details). */
+  invoice?: {
+    number: string;
+    date: Date;
+    poReference?: string | null;
+    ewayBillNumber?: string | null;
+    placeOfSupply?: string | null;
+    grandTotal: number;
+  } | null;
   items: Array<{
     productName: string;
     sku: string;
@@ -135,6 +144,33 @@ export function generateChallanPdf(data: ChallanPdfData): jsPDF {
 
   y = boxTop + boxH;
   doc.line(L, y, R, y);
+
+  // 2b. Against Tax Invoice
+  if (data.invoice) {
+    const inv = data.invoice;
+    const stripH = 34;
+    doc.setFillColor(248, 250, 252);
+    doc.rect(L, y, R - L, 14, "F");
+    text(doc, "AGAINST TAX INVOICE", L + 6, y + 10, { bold: true, size: 8, color: NAVY });
+    doc.line(L, y + 14, R, y + 14);
+    const cells = [
+      { label: "Invoice No. & Date", value: `${inv.number} / ${fmtDate(inv.date)}` },
+      { label: "Buyer PO Ref.", value: inv.poReference || "-" },
+      { label: "E-Way Bill No.", value: inv.ewayBillNumber || "-" },
+      { label: "Place of Supply", value: inv.placeOfSupply || "-" },
+      { label: "Invoice Value", value: `Rs. ${Number(inv.grandTotal || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+    ];
+    const w = (R - L) / cells.length;
+    cells.forEach((c, i) => {
+      const x = L + i * w;
+      if (i > 0) doc.line(x, y + 14, x, y + stripH);
+      text(doc, c.label, x + 5, y + 22, { size: 6.6, color: [90, 90, 90] });
+      const v = doc.splitTextToSize(c.value, w - 10)[0] || "";
+      text(doc, v, x + 5, y + 31, { size: 7.6, bold: true });
+    });
+    y += stripH;
+    doc.line(L, y, R, y);
+  }
 
   // 3. Table Header
   const tableTop = y;

@@ -26,7 +26,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 
 interface ChallanItem {
   id?: string;
-  productId: string;
+  productId: string | null;
+  description?: string;
   batchId?: string | null;
   product?: { name: string; sku: string };
   batch?: { batchNumber: string } | null;
@@ -38,6 +39,8 @@ interface DeliveryChallan {
   id: string;
   challanNumber: string;
   customerId: string;
+  invoiceId: string | null;
+  invoice?: { id: string; invoiceNumber: string; grandTotal: number } | null;
   customer: { id: string; name: string; phone: string | null; email: string | null; address: string | null };
   deliveryDate: string;
   deliveryAddress: string | null;
@@ -51,6 +54,20 @@ interface DeliveryChallan {
   notes: string | null;
   createdAt: string;
   items: ChallanItem[];
+}
+
+interface InvoiceOption {
+  id: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  customerId: string | null;
+  customerName: string;
+  customerAddress: string | null;
+  shipToSameAsBilling: boolean;
+  shipToAddress: string | null;
+  vehicleNumber: string | null;
+  grandTotal: number;
+  items: { productId: string | null; description: string | null; batchNumber: string | null; quantity: number; unit: string }[];
 }
 
 export default function DeliveryChallansPage() {
@@ -70,6 +87,9 @@ export default function DeliveryChallansPage() {
 
   // Form states
   const [customerId, setCustomerId] = useState("");
+  // Tax invoice this dispatch is against (optional)
+  const [invoiceId, setInvoiceId] = useState("");
+  const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [vehicleNumber, setVehicleNumber] = useState("");
@@ -80,7 +100,7 @@ export default function DeliveryChallansPage() {
   const [dispatchDetails, setDispatchDetails] = useState("Direct Surface Transport");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<
-    Array<{ productId: string; batchId: string; quantity: number; unit: string }>
+    Array<{ productId: string; description: string; batchId: string; quantity: number; unit: string }>
   >([]);
 
   const [submitting, setSubmitting] = useState(false);
@@ -102,6 +122,10 @@ export default function DeliveryChallansPage() {
       const prodJson = await prodRes.json();
       if (prodJson.success) setProducts(prodJson.products);
 
+      const billRes = await fetch("/api/invoices");
+      const billJson = await billRes.json();
+      if (billJson.success) setInvoices(billJson.invoices || []);
+
       const invRes = await fetch("/api/inventory");
       const invJson = await invRes.json();
       if (invJson.success) setBatches(invJson.batches || []);
@@ -118,6 +142,7 @@ export default function DeliveryChallansPage() {
 
   const openCreateModal = () => {
     setEditChallan(null);
+    setInvoiceId("");
     const firstCust = customers[0];
     setCustomerId(firstCust?.id || "");
     setDeliveryAddress(firstCust?.address || "");
@@ -136,6 +161,7 @@ export default function DeliveryChallansPage() {
       setItems([
         {
           productId: prod.id,
+          description: prod.name,
           batchId: matchBatch?.id || "",
           quantity: 25,
           unit: prod.unitOfMeasurement || "KG",
@@ -151,6 +177,7 @@ export default function DeliveryChallansPage() {
   const openEditModal = (dc: DeliveryChallan) => {
     setEditChallan(dc);
     setCustomerId(dc.customerId);
+    setInvoiceId(dc.invoiceId || "");
     setDeliveryAddress(dc.deliveryAddress || "");
     setDeliveryDate(new Date(dc.deliveryDate).toISOString().split("T")[0]);
     setVehicleNumber(dc.vehicleNumber || "");
@@ -162,7 +189,8 @@ export default function DeliveryChallansPage() {
     setNotes(dc.notes || "");
     setItems(
       dc.items.map((it) => ({
-        productId: it.productId,
+        productId: it.productId || "",
+        description: it.description || it.product?.name || "",
         batchId: it.batchId || "",
         quantity: it.quantity,
         unit: it.unit || "KG",
@@ -180,11 +208,39 @@ export default function DeliveryChallansPage() {
       ...items,
       {
         productId: prod.id,
+        description: prod.name,
         batchId: matchBatch?.id || "",
         quantity: 10,
         unit: prod.unitOfMeasurement || "KG",
       },
     ]);
+  };
+
+  const handlePickInvoice = (id: string) => {
+    setInvoiceId(id);
+    const inv = invoices.find((i) => i.id === id);
+    if (!inv) return;
+    // Invoice linked to a customer record, or (older invoices) only the customer's name
+    const byNameCustomer = customers.find((c) => c.name.trim().toLowerCase() === (inv.customerName || "").trim().toLowerCase());
+    const custId = inv.customerId || byNameCustomer?.id;
+    if (custId) setCustomerId(custId);
+    const addr = !inv.shipToSameAsBilling && inv.shipToAddress ? inv.shipToAddress : inv.customerAddress;
+    if (addr) setDeliveryAddress(addr);
+    if (inv.vehicleNumber) setVehicleNumber(inv.vehicleNumber);
+    const byName = new Map(products.map((p) => [p.name.toLowerCase(), p]));
+    setItems(
+      inv.items.map((it) => {
+        const prod = (it.productId && products.find((p) => p.id === it.productId)) || byName.get((it.description || "").trim().toLowerCase());
+        const batch = prod && it.batchNumber ? batches.find((b) => b.productId === prod.id && b.batchNumber === it.batchNumber) : undefined;
+        return {
+          productId: prod?.id || "",
+          description: it.description || prod?.name || "",
+          batchId: batch?.id || "",
+          quantity: it.quantity,
+          unit: it.unit || prod?.unitOfMeasurement || "KG",
+        };
+      })
+    );
   };
 
   const handleRemoveItem = (index: number) => {
@@ -197,6 +253,7 @@ export default function DeliveryChallansPage() {
     if (field === "productId") {
       const prod = products.find((p) => p.id === value);
       if (prod) {
+        updated[index].description = prod.name;
         updated[index].unit = prod.unitOfMeasurement || "KG";
         const matchBatch = batches.find((b) => b.productId === prod.id);
         updated[index].batchId = matchBatch?.id || "";
@@ -227,6 +284,7 @@ export default function DeliveryChallansPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customerId,
+          invoiceId,
           deliveryDate,
           deliveryAddress,
           vehicleNumber,
@@ -292,6 +350,7 @@ export default function DeliveryChallansPage() {
       const matchesSearch =
         dc.challanNumber.toLowerCase().includes(search.toLowerCase()) ||
         dc.customer.name.toLowerCase().includes(search.toLowerCase()) ||
+        (dc.invoice?.invoiceNumber || "").toLowerCase().includes(search.toLowerCase()) ||
         (dc.vehicleNumber && dc.vehicleNumber.toLowerCase().includes(search.toLowerCase())) ||
         (dc.driverName && dc.driverName.toLowerCase().includes(search.toLowerCase()));
       const matchesStatus = statusFilter === "ALL" || dc.status === statusFilter;
@@ -401,6 +460,7 @@ export default function DeliveryChallansPage() {
                   <tr key={dc.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-3 px-4">
                       <div className="font-mono font-bold text-[#00488F]">{dc.challanNumber}</div>
+                      {dc.invoice && <div className="text-[10px] font-semibold text-emerald-700">Invoice {dc.invoice.invoiceNumber}</div>}
                       <div className="text-[10px] text-slate-400">
                         {new Date(dc.deliveryDate).toLocaleDateString("en-IN")}
                       </div>
@@ -498,10 +558,28 @@ export default function DeliveryChallansPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
               <Select
+                label="Against Tax Invoice (optional: fills customer, address and items)"
+                value={invoiceId}
+                onChange={(e) => handlePickInvoice(e.target.value)}
+                options={[
+                  { label: "Not linked to an invoice", value: "" },
+                  ...invoices
+                    .filter((i) => !customerId || !i.customerId || i.customerId === customerId || i.id === invoiceId)
+                    .map((i) => ({
+                      label: `${i.invoiceNumber} | ${i.customerName} | Rs. ${Number(i.grandTotal || 0).toLocaleString("en-IN")}`,
+                      value: i.id,
+                    })),
+                ]}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Select
                 label="Customer / Consignee *"
                 value={customerId}
                 onChange={(e) => {
                   setCustomerId(e.target.value);
+                  const linked = invoices.find((i) => i.id === invoiceId);
+                  if (linked?.customerId && linked.customerId !== e.target.value) setInvoiceId("");
                   const cust = customers.find((c) => c.id === e.target.value);
                   if (cust?.address) setDeliveryAddress(cust.address);
                 }}
@@ -590,6 +668,7 @@ export default function DeliveryChallansPage() {
                           onChange={(e) => handleItemChange(idx, "productId", e.target.value)}
                           className="w-full text-xs rounded border border-slate-300 p-1.5 bg-white"
                         >
+                          {!item.productId && <option value="">{item.description || "Select product"} (not in product master)</option>}
                           {products.map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.name} ({p.sku})

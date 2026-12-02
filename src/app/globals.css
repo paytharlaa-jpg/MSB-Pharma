@@ -27,3 +27,25 @@ table, .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+
+/* Wide tables on small screens: fade the side that has more content (set by ScrollHints.tsx) */
+[data-scroll-hint="right"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+[data-scroll-hint="left"] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+}
+[data-scroll-hint="both"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+}
+.scroll-hint-arrows {
+  display: inline-block;
+  animation: scroll-hint-nudge 1.2s ease-in-out infinite;
+}
+@keyframes scroll-hint-nudge {
+  0%, 100% { transform: translateX(-2px); }
+  50% { transform: translateX(3px); }
+}

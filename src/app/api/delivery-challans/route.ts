@@ -73,10 +73,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Customer not found" }, { status: 404 });
     }
 
+    if (invoiceId) {
+      const inv = await prisma.invoice.findUnique({ where: { id: invoiceId }, select: { customerId: true, invoiceNumber: true } });
+      if (!inv) return NextResponse.json({ error: "Selected invoice not found" }, { status: 404 });
+      if (inv.customerId && inv.customerId !== customerId) {
+        return NextResponse.json({ error: `Invoice ${inv.invoiceNumber} belongs to a different customer` }, { status: 400 });
+      }
+    }
+
     const challanNumber = await generateDocumentNumber("DC");
 
     const challanItemsData = items.map((item: any) => ({
-      productId: item.productId,
+      productId: item.productId || null,
+      description: typeof item.description === "string" ? item.description.trim() : "",
       batchId: item.batchId || null,
       quantity: Number(item.quantity) || 1,
       unit: item.unit || "KG",

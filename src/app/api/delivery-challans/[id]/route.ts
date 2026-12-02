@@ -50,6 +50,7 @@ export async function PUT(
     const {
       status,
       customerId,
+      invoiceId,
       deliveryDate,
       deliveryAddress,
       dispatchDetails,
@@ -96,7 +97,8 @@ export async function PUT(
 
       const newItems = items.map((item: any) => ({
         deliveryChallanId: id,
-        productId: item.productId,
+        productId: item.productId || null,
+        description: typeof item.description === "string" ? item.description.trim() : "",
         batchId: item.batchId || null,
         quantity: Number(item.quantity) || 1,
         unit: item.unit || "KG",
@@ -109,6 +111,7 @@ export async function PUT(
       where: { id },
       data: {
         customerId: customerId || existing.customerId,
+        invoiceId: invoiceId !== undefined ? invoiceId || null : existing.invoiceId,
         deliveryDate: deliveryDate ? new Date(deliveryDate) : existing.deliveryDate,
         deliveryAddress: deliveryAddress !== undefined ? deliveryAddress : existing.deliveryAddress,
         dispatchDetails: dispatchDetails !== undefined ? dispatchDetails : existing.dispatchDetails,

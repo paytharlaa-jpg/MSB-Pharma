@@ -18,6 +18,7 @@ export async function GET(
       where: { id },
       include: {
         customer: true,
+        invoice: { select: { invoiceNumber: true, invoiceDate: true, poReference: true, ewayBillNumber: true, placeOfSupply: true, grandTotal: true } },
         items: {
           include: {
             product: { select: { name: true, sku: true } },
@@ -45,6 +46,16 @@ export async function GET(
       lrNumber: challan.lrNumber,
       dispatchDetails: challan.dispatchDetails,
       notes: challan.notes,
+      invoice: challan.invoice
+        ? {
+            number: challan.invoice.invoiceNumber,
+            date: challan.invoice.invoiceDate,
+            poReference: challan.invoice.poReference,
+            ewayBillNumber: challan.invoice.ewayBillNumber,
+            placeOfSupply: challan.invoice.placeOfSupply,
+            grandTotal: challan.invoice.grandTotal,
+          }
+        : null,
       items: challan.items.map((it) => ({
         productName: it.product?.name || it.description || "",
         sku: it.product?.sku || "",
