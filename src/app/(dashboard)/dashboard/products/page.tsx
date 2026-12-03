@@ -23,6 +23,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
 import { ProductMasterTools } from "@/components/dashboard/ProductMasterTools";
 import { ProductStockPanel } from "@/components/dashboard/ProductStockPanel";
+import { GradePicker } from "@/components/dashboard/GradePicker";
 import { useCurrentUser } from "@/components/dashboard/useCurrentUser";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -487,12 +488,15 @@ export default function ProductsPage() {
               required
             />
 
-            <Input
-              label="Grade / Pharmacopoeia"
-              value={formData.grade}
-              onChange={(e) => setFormData({ ...formData, grade: e.target.value })}
-              placeholder="e.g. IP / BP / USP"
-            />
+            <div className="space-y-2">
+              <Input
+                label="Grade / Pharmacopoeia (select one or more)"
+                value={formData.grade}
+                onChange={(e) => setFormData({ ...formData, grade: e.target.value })}
+                placeholder="Select below, or type another grade"
+              />
+              <GradePicker value={formData.grade} onChange={(grade) => setFormData({ ...formData, grade })} />
+            </div>
 
             <Input
               label="Therapeutic Category / API End Use"
