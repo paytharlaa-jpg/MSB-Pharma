@@ -650,7 +650,7 @@ export function PublicEnquiryForm({
           className="shrink-0 px-3 py-1.5 rounded-lg bg-[#3a991d] hover:bg-[#2e7b17] text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
         >
           <MessageCircle className="w-3.5 h-3.5" />
-          <span>WhatsApp Sales Desk (+91 8008335333)</span>
+          <span>WhatsApp Sales Desk (+91 9063922242)</span>
         </a>
       </div>
 

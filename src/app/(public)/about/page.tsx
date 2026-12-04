@@ -448,8 +448,8 @@ export default function AboutPage() {
               </div>
               <div className="space-y-3 text-sm">
                 <p className="flex items-center gap-3 text-white/85"><MapPin className="w-4 h-4 text-[#9be07e]" /> Plot No. 128, Allwyn Colony, Kukatpally, Hyderabad 500072</p>
-                <p className="flex items-center gap-3 text-white/85"><Phone className="w-4 h-4 text-[#9be07e]" /> +91 8008335333</p>
-                <p className="flex items-center gap-3 text-white/85"><Mail className="w-4 h-4 text-[#9be07e]" /> mohank9@gmail.com</p>
+                <p className="flex items-center gap-3 text-white/85"><Phone className="w-4 h-4 text-[#9be07e]" /> +91 9063922242</p>
+                <p className="flex items-center gap-3 text-white/85"><Mail className="w-4 h-4 text-[#9be07e]" /> info@msbpharmachem.com</p>
                 <Link href="/contact" className="btn-shine mt-4 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3.5 font-semibold text-[#0f2d6b]">
                   Connect with our team <ArrowRight className="w-4 h-4" />
                 </Link>

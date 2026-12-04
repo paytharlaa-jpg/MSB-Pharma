@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 export const metadata = {
   title: "Contact Us & Request a Quote | MSB PHARMACHEM",
   description:
-    "Get in touch with MSB PHARMACHEM in Kukatpally, Hyderabad. Call +91 8008335333 or email mohank9@gmail.com for commercial API quotations, COAs, and raw material sourcing.",
+    "Get in touch with MSB PHARMACHEM in Kukatpally, Hyderabad. Call +91 9063922242 or email info@msbpharmachem.com for commercial API quotations, COAs, and raw material sourcing.",
 };
 
 export const dynamic = "force-dynamic";
@@ -61,10 +61,10 @@ export default async function ContactPage() {
                   <div>
                     <span className="text-xs text-slate-500 uppercase font-bold block">Direct Telephone</span>
                     <a
-                      href="tel:+918008335333"
+                      href="tel:+919063922242"
                       className="text-[#3a991d] font-bold hover:text-[#2e7b17] transition-colors block mt-0.5 text-base"
                     >
-                      +91 8008335333
+                      +91 9063922242
                     </a>
                   </div>
                 </div>
@@ -74,13 +74,16 @@ export default async function ContactPage() {
                     <Mail className="w-5 h-5" />
                   </div>
                   <div>
-                    <span className="text-xs text-slate-500 uppercase font-bold block">Official Commercial Email</span>
-                    <a
-                      href="mailto:mohank9@gmail.com"
-                      className="text-[#1b4db3] font-bold hover:text-[#153e94] transition-colors block mt-0.5 text-base"
-                    >
-                      mohank9@gmail.com
-                    </a>
+                    <span className="text-xs text-slate-500 uppercase font-bold block">Official Emails</span>
+                    {["info@msbpharmachem.com", "sales@msbpharmachem.com", "purchase@msbpharmachem.com", "mohank@msbpharmachem.com"].map((email) => (
+                      <a
+                        key={email}
+                        href={`mailto:${email}`}
+                        className="text-[#1b4db3] font-bold hover:text-[#153e94] transition-colors block mt-0.5 text-base break-all"
+                      >
+                        {email}
+                      </a>
+                    ))}
                   </div>
                 </div>
 

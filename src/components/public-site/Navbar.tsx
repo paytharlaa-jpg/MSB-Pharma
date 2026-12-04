@@ -140,7 +140,7 @@ export function Navbar() {
               <Link href="/contact" className="col-span-2 inline-flex justify-center items-center gap-2 rounded-full bg-[#1b4db3] py-3 text-sm font-semibold text-white">
                 Request a Quote <ArrowRight className="w-4 h-4" />
               </Link>
-              <a href="tel:+918008335333" className="inline-flex justify-center items-center gap-1.5 rounded-full border border-slate-200 py-2.5 text-sm font-semibold text-slate-700">
+              <a href="tel:+919063922242" className="inline-flex justify-center items-center gap-1.5 rounded-full border border-slate-200 py-2.5 text-sm font-semibold text-slate-700">
                 <Phone className="w-4 h-4 text-[#1b4db3]" /> Call
               </a>
               <Link href="/login" className="inline-flex justify-center items-center gap-1.5 rounded-full border border-slate-200 py-2.5 text-sm font-semibold text-slate-700">

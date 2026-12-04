@@ -7,8 +7,8 @@ import { getWhatsAppClickToChatUrl } from "@/lib/whatsapp-service";
 export function FloatingActionButtons() {
   const [hoveredButton, setHoveredButton] = useState<"whatsapp" | "call" | "mail" | null>(null);
 
-  const phoneHref = "tel:+918008335333";
-  const emailHref = "mailto:mohank9@gmail.com?subject=Commercial%20Product%20Inquiry%20-%20MSB%20PHARMACHEM";
+  const phoneHref = "tel:+919063922242";
+  const emailHref = "mailto:info@msbpharmachem.com?subject=Commercial%20Product%20Inquiry%20-%20MSB%20PHARMACHEM";
   const whatsappHref = getWhatsAppClickToChatUrl({
     customText: "Hello MSB PHARMACHEM, I am contacting you from the website regarding pharmaceutical products & API requirements.",
   });
@@ -30,7 +30,7 @@ export function FloatingActionButtons() {
         >
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#2563eb]" />
-            <span>Email: mohank9@gmail.com</span>
+            <span>Email: info@msbpharmachem.com</span>
           </div>
         </div>
 
@@ -39,7 +39,7 @@ export function FloatingActionButtons() {
           onMouseEnter={() => setHoveredButton("mail")}
           onMouseLeave={() => setHoveredButton(null)}
           className="relative group w-14 h-14 rounded-full bg-gradient-to-tr from-[#143e94] to-[#2563eb] text-white flex items-center justify-center shadow-lg shadow-[#1b4db3]/35 hover:shadow-xl hover:shadow-[#2563eb]/50 hover:scale-108 active:scale-95 transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-[#2563eb]/40"
-          aria-label="Email MSB PHARMACHEM at mohank9@gmail.com"
+          aria-label="Email MSB PHARMACHEM at info@msbpharmachem.com"
         >
           {/* Ambient Breathing Glow */}
           <span className="absolute -inset-1 rounded-full bg-[#2563eb]/30 blur-sm group-hover:bg-[#2563eb]/50 transition-all duration-300 pointer-events-none" />
@@ -61,7 +61,7 @@ export function FloatingActionButtons() {
         >
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#1b4db3]" />
-            <span>Call: +91 8008335333</span>
+            <span>Call: +91 9063922242</span>
           </div>
         </div>
 
@@ -70,7 +70,7 @@ export function FloatingActionButtons() {
           onMouseEnter={() => setHoveredButton("call")}
           onMouseLeave={() => setHoveredButton(null)}
           className="relative group w-14 h-14 rounded-full bg-[#1b4db3] text-white flex items-center justify-center shadow-lg shadow-[#1b4db3]/35 hover:shadow-xl hover:shadow-[#1b4db3]/50 hover:scale-108 active:scale-95 transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-[#1b4db3]/40"
-          aria-label="Call MSB PHARMACHEM at +91 8008335333"
+          aria-label="Call MSB PHARMACHEM at +91 9063922242"
         >
           {/* Subtle radiating pulse ring */}
           <span className="absolute inset-0 rounded-full bg-[#1b4db3] opacity-30 animate-ping pointer-events-none" />

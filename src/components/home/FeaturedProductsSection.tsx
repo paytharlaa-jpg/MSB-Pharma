@@ -463,8 +463,8 @@ export function FeaturedProductsSection({
                     <Phone className="w-3.5 h-3.5 text-[#3a991d] shrink-0" />
                     <span>Commercial Desk:</span>
                   </span>
-                  <a href="tel:+918008335333" className="text-[#1b4db3] font-mono font-bold hover:underline">
-                    +91 8008335333
+                  <a href="tel:+919063922242" className="text-[#1b4db3] font-mono font-bold hover:underline">
+                    +91 9063922242
                   </a>
                 </div>
 
@@ -473,8 +473,8 @@ export function FeaturedProductsSection({
                     <Mail className="w-3.5 h-3.5 text-[#1b4db3] shrink-0" />
                     <span>Procurement Mail:</span>
                   </span>
-                  <a href="mailto:mohank9@gmail.com" className="text-[#1b4db3] font-mono font-medium hover:underline">
-                    mohank9@gmail.com
+                  <a href="mailto:info@msbpharmachem.com" className="text-[#1b4db3] font-mono font-medium hover:underline">
+                    info@msbpharmachem.com
                   </a>
                 </div>
 
@@ -499,7 +499,7 @@ export function FeaturedProductsSection({
                 className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-[#3a991d] hover:bg-[#2e7b17] text-white transition-colors flex items-center justify-center gap-2 shadow-md shadow-[#3a991d]/20"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>Quick WhatsApp Quote (+91 8008335333)</span>
+                <span>Quick WhatsApp Quote (+91 9063922242)</span>
               </a>
             </div>
 

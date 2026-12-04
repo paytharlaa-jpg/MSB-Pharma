@@ -4,7 +4,7 @@
  * Phase 2: Meta Cloud API / WhatsApp Business Platform Integration Boundary
  */
 
-const BUSINESS_PHONE = process.env.WHATSAPP_PHONE_NUMBER || "918008335333";
+const BUSINESS_PHONE = "919063922242";
 
 /**
  * Phase 1: Generates standard WhatsApp Click-to-Chat deep link

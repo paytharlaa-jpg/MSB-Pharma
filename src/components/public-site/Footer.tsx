@@ -141,16 +141,20 @@ export async function Footer() {
 
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-[#3a991d] shrink-0" />
-                <a href="tel:+918008335333" className="hover:text-[#1b4db3] transition-colors font-medium">
-                  +91 8008335333
+                <a href="tel:+919063922242" className="hover:text-[#1b4db3] transition-colors font-medium">
+                  +91 9063922242
                 </a>
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-[#1b4db3] shrink-0" />
-                <a href="mailto:mohank9@gmail.com" className="hover:text-[#1b4db3] transition-colors font-medium">
-                  mohank9@gmail.com
-                </a>
+              <div className="flex items-start gap-2.5">
+                <Mail className="w-4 h-4 text-[#1b4db3] shrink-0 mt-0.5" />
+                <div className="space-y-1 min-w-0">
+                  {["info@msbpharmachem.com", "sales@msbpharmachem.com", "purchase@msbpharmachem.com", "mohank@msbpharmachem.com"].map((email) => (
+                    <a key={email} href={`mailto:${email}`} className="block break-all hover:text-[#1b4db3] transition-colors font-medium">
+                      {email}
+                    </a>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

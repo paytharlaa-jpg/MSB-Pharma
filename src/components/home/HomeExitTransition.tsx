@@ -99,7 +99,7 @@ export function HomeExitTransition() {
             className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-sm font-semibold bg-[#3a991d] hover:bg-[#2e7b17] text-white shadow-lg shadow-[#3a991d]/25 transition-colors"
           >
             <MessageCircle className="w-4 h-4" />
-            <span>Chat on WhatsApp (+91 8008335333)</span>
+            <span>Chat on WhatsApp (+91 9063922242)</span>
           </a>
         </div>
       </div>
